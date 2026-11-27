@@ -4,7 +4,7 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, Check, LayoutPanelTop, Pencil, Settings2, Trash2, X } from "lucide-react";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
-import { dimsLabel, priceChanged, sectionNames, type QuotationItemRow } from "@/lib/quotations";
+import { dimsLabel, priceChanged, sectionNames, type QuotationItemRow, type WallFinish } from "@/lib/quotations";
 import { groupByAreaCategory, type QuotationAreaCategoryRow, type QuotationAreaRow } from "@/lib/quotationAreas";
 import type { DiscountKind } from "@/lib/quotationTotals";
 
@@ -21,6 +21,7 @@ type Edit = {
   section: string;
   category: string;
   hasCountertop: boolean;
+  wallFinish: WallFinish;
   notes: string;
   code: string;
   w: string;
@@ -116,6 +117,7 @@ export function LinesTable({
       section: l.section ?? "",
       category: l.category,
       hasCountertop: l.has_countertop,
+      wallFinish: l.wall_finish,
       notes: l.notes ?? "",
       code: l.code ?? "",
       w: l.width_mm != null ? String(l.width_mm) : "",
@@ -133,6 +135,7 @@ export function LinesTable({
       notes: edit.notes.trim() || null,
     };
     if (edit.hasCountertop !== l.has_countertop) patch.has_countertop = edit.hasCountertop;
+    if (edit.wallFinish !== l.wall_finish) patch.wall_finish = edit.wallFinish;
     if (l.price_source === "manual") {
       patch.code = edit.code.trim() || null;
       patch.width_mm = whole(edit.w);
@@ -201,6 +204,14 @@ export function LinesTable({
     els.current[key] = el;
   };
   const fid = (rowId: string, part: string) => `${uid}-${rowId}-${part}`;
+
+  const finishOptions = (
+    <>
+      <option value="none">{t("wallFinish_none")}</option>
+      <option value="upstand">{t("wallFinish_upstand")}</option>
+      <option value="cladding">{t("wallFinish_cladding")}</option>
+    </>
+  );
 
   const th = "text-start px-2 py-2 font-medium whitespace-nowrap";
 
@@ -368,6 +379,7 @@ export function LinesTable({
                 const manual = l.price_source === "manual";
                 const isTop = l.price_source === "countertop";
                 const noSize = l.has_countertop && !isTop && (l.width_mm == null || l.depth_mm == null);
+                const noWidth = !isTop && l.wall_finish !== "none" && l.width_mm == null;
                 const desc = lang === "ar" && l.description_ar ? l.description_ar : l.description;
                 const qtyText = typed[l.id]?.qty ?? String(Number(l.qty));
                 const priceText = typed[l.id]?.price ?? String(Number(l.unit_price_jod));
@@ -381,6 +393,9 @@ export function LinesTable({
                       {!draft && !isTop && l.has_countertop && (
                         <div className="text-xs text-slate">{t("takesCountertopTag")}</div>
                       )}
+                      {!draft && !isTop && l.wall_finish !== "none" && (
+                        <div className="text-xs text-slate">{t(l.wall_finish === "upstand" ? "wallFinish_upstand" : "wallFinish_cladding")}</div>
+                      )}
                     </td>
                     <td className="px-2 py-2 min-w-[11rem]">
                       <div>{desc}</div>
@@ -389,6 +404,23 @@ export function LinesTable({
                         <div className="text-xs text-rust flex items-start gap-1">
                           <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
                           <span>{t("countertopNoSize")}</span>
+                        </div>
+                      )}
+                      {draft && !isTop && (
+                        <select
+                          className="input py-0.5 px-1 text-xs w-auto mt-1"
+                          aria-label={t("wallFinish")}
+                          disabled={busy}
+                          value={l.wall_finish}
+                          onChange={(e) => onUpdate(l.id, { wall_finish: e.target.value })}
+                        >
+                          {finishOptions}
+                        </select>
+                      )}
+                      {noWidth && (
+                        <div className="text-xs text-rust flex items-start gap-1">
+                          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+                          <span>{t("wallFinishNoWidth")}</span>
                         </div>
                       )}
                       {l.price_warning && (
@@ -595,6 +627,17 @@ export function LinesTable({
                             />
                             <span className="text-sm font-medium">{t("takesCountertop")}</span>
                           </label>
+                          <div className="self-end">
+                            <label htmlFor={fid(l.id, "wall")} className="block text-xs text-slate mb-1">{t("wallFinish")}</label>
+                            <select
+                              id={fid(l.id, "wall")}
+                              className="input"
+                              value={edit.wallFinish}
+                              onChange={(e) => setEdit({ ...edit, wallFinish: e.target.value as WallFinish })}
+                            >
+                              {finishOptions}
+                            </select>
+                          </div>
                           {manual && (
                             <>
                               <div>

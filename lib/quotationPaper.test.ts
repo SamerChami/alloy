@@ -212,6 +212,7 @@ describe("countertop parts under the Countertop row", () => {
     metres,
     amount_jod: amount,
     item_id: item,
+    auto: false,
   });
   const ct: PaperCountertopInput = {
     id: "c1",
@@ -227,6 +228,8 @@ describe("countertop parts under the Countertop row", () => {
     cutout_price_jod: 15,
     cutout_cost_jod: 8,
     overhang_mm: 20,
+    upstand_height_mm: 100,
+    cladding_height_mm: 600,
     depth_mm: 600,
     run_mm: 2750,
     parts: [

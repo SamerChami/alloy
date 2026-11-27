@@ -68,6 +68,8 @@ export type QuotationCountertopRow = {
   cutout_price_jod: number;
   cutout_cost_jod: number;
   overhang_mm: number;
+  upstand_height_mm: number;
+  cladding_height_mm: number;
   depth_mm: number;
   run_mm: number;
 };
@@ -85,6 +87,7 @@ export type QuotationCountertopPartRow = {
   metres: number | null;
   amount_jod: number;
   item_id: string | null;
+  auto: boolean;
 };
 
 export const COUNTERTOP_MATERIAL_COLUMNS =
@@ -92,9 +95,9 @@ export const COUNTERTOP_MATERIAL_COLUMNS =
 export const COUNTERTOP_SETTINGS_COLUMNS =
   "countertop_overhang_mm, countertop_depth_mm, countertop_cladding_height_mm, countertop_upstand_height_mm";
 export const QUOTATION_COUNTERTOP_COLUMNS =
-  "id, quotation_id, area, material_id, material_name_en, material_name_ar, list_price_per_m_jod, price_per_m_jod, cost_per_m_jod, list_cutout_price_jod, cutout_price_jod, cutout_cost_jod, overhang_mm, depth_mm, run_mm";
+  "id, quotation_id, area, material_id, material_name_en, material_name_ar, list_price_per_m_jod, price_per_m_jod, cost_per_m_jod, list_cutout_price_jod, cutout_price_jod, cutout_cost_jod, overhang_mm, upstand_height_mm, cladding_height_mm, depth_mm, run_mm";
 export const QUOTATION_COUNTERTOP_PART_COLUMNS =
-  "id, countertop_id, kind, label_en, label_ar, length_mm, width_mm, qty, sort_order, metres, amount_jod, item_id";
+  "id, countertop_id, kind, label_en, label_ar, length_mm, width_mm, qty, sort_order, metres, amount_jod, item_id, auto";
 
 /** The parts a user can add (the work surface comes with the countertop). */
 export const COUNTERTOP_TYPED_KINDS: CountertopPartKind[] = [

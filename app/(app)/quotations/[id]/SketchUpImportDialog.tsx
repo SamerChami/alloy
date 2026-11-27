@@ -91,6 +91,9 @@ export function SketchUpImportDialog({
 
   const trimmed = section.trim();
   const sectionLines = trimmed === "" ? 0 : lines.filter((l) => areaKey(l.section) === trimmed).length;
+  const hasMarks =
+    trimmed !== "" &&
+    lines.some((l) => areaKey(l.section) === trimmed && (l.has_countertop || l.wall_finish !== "none"));
   const canReplace = sectionLines > 0;
   const doReplace = canReplace && replace;
 
@@ -257,9 +260,12 @@ export function SketchUpImportDialog({
                     {t("quoteImportReplace")}
                   </label>
                   {replace && (
-                    <p className="text-rust text-xs">
-                      {t("quoteImportReplaceNote").replace("{n}", String(sectionLines))}
-                    </p>
+                    <>
+                      <p className="text-rust text-xs">
+                        {t("quoteImportReplaceNote").replace("{n}", String(sectionLines))}
+                      </p>
+                      {hasMarks && <p className="text-rust text-xs">{t("quoteImportReplaceMarks")}</p>}
+                    </>
                   )}
                 </div>
               )}

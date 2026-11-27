@@ -199,7 +199,14 @@ export function CountertopsCard({
                 onRemovePart={onRemovePart}
               />
             ) : (
-              <NewCountertop area={b.group.area} materials={materials} settings={settings} busy={busy} onSet={onSet} />
+              <NewCountertop
+                area={b.group.area}
+                cabinets={b.cabinets}
+                materials={materials}
+                settings={settings}
+                busy={busy}
+                onSet={onSet}
+              />
             )}
           </div>
         );
@@ -210,12 +217,14 @@ export function CountertopsCard({
 
 function NewCountertop({
   area,
+  cabinets,
   materials,
   settings,
   busy,
   onSet,
 }: {
   area: string;
+  cabinets: QuotationItemRow[];
   materials: CountertopMaterialRow[];
   settings: CountertopSettings | null;
   busy: boolean;
@@ -223,6 +232,7 @@ function NewCountertop({
 }) {
   const { t, lang } = useLang();
   const id = useId();
+  const hasMarks = cabinets.some((l) => l.wall_finish !== "none");
   const [materialId, setMaterialId] = useState("");
   const depth = Number(settings?.countertop_depth_mm ?? 600);
 
@@ -237,6 +247,7 @@ function NewCountertop({
     );
   }
   return (
+    <div className="space-y-2">
     <div className="flex flex-wrap items-center gap-3">
       <label htmlFor={id} className="sr-only">
         {t("countertopMaterial")}
@@ -270,6 +281,8 @@ function NewCountertop({
         {t("countertopAdd")}
       </button>
     </div>
+    {hasMarks && <p className="text-xs text-slate">{t("wallFinishNeedsCountertop")}</p>}
+    </div>
   );
 }
 
@@ -277,9 +290,9 @@ function prefill(kind: CountertopPartKind, ct: CountertopWithParts, settings: Co
   const run = Number(ct.run_mm);
   switch (kind) {
     case "upstand":
-      return { length_mm: run, width_mm: Number(settings?.countertop_upstand_height_mm ?? 60) };
+      return { length_mm: null, width_mm: Number(settings?.countertop_upstand_height_mm ?? 60) };
     case "cladding":
-      return { length_mm: run, width_mm: Number(settings?.countertop_cladding_height_mm ?? 570) };
+      return { length_mm: null, width_mm: Number(settings?.countertop_cladding_height_mm ?? 570) };
     case "waterfall":
       return { length_mm: null, width_mm: Number(ct.depth_mm), qty: 1 };
     case "plinth":
@@ -328,6 +341,7 @@ function CountertopBlock({
   const [confirmPart, setConfirmPart] = useState<string | null>(null);
 
   const parts = [...ct.parts].sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const anyMarked = cabinets.some((l) => l.wall_finish !== "none");
   const hasCutout = parts.some((p) => p.kind === "cutout");
   const total = parts.reduce((s, p) => s + Number(p.amount_jod), 0);
   // Only the lines workSurface() really uses: they take a top and have both width and depth.
@@ -432,6 +446,33 @@ function CountertopBlock({
             </p>
           )}
         </div>
+        {(["upstand", "cladding"] as const).map((k) => {
+          const key = k === "upstand" ? "upstand_height_mm" : "cladding_height_mm";
+          const label = t(k === "upstand" ? "countertopUpstandHeight" : "countertopCladdingHeight");
+          return (
+            <div key={k}>
+              <label htmlFor={`${uid}-${k}`} className="block text-xs text-slate mb-1">
+                {label}
+              </label>
+              {draft ? (
+                <NumberField
+                  label={label}
+                  value={Number(ct[key])}
+                  min={1}
+                  max={3000}
+                  step="1"
+                  className="w-24"
+                  disabled={busy}
+                  onSave={(n) => onUpdate(ct.id, { [key]: n })}
+                />
+              ) : (
+                <p id={`${uid}-${k}`} className="text-sm font-medium tabular-nums" dir="ltr">
+                  {Number(ct[key])}
+                </p>
+              )}
+            </div>
+          );
+        })}
         <div className="text-xs text-slate space-y-0.5 self-end">
           <div>
             {t("countertopRun")}:{" "}
@@ -497,6 +538,8 @@ function CountertopBlock({
             {parts.map((p) => {
               const isTop = p.kind === "top";
               const isCut = p.kind === "cutout";
+              const isWall = p.auto && (p.kind === "upstand" || p.kind === "cladding");
+              const marked = isWall ? cabinets.filter((l) => l.wall_finish === p.kind && l.width_mm != null).length : 0;
               const confirming = confirmPart === p.id;
               const dash = <span className="text-slate">—</span>;
               return (
@@ -522,6 +565,11 @@ function CountertopBlock({
                     ) : (
                       <span dir={lang === "ar" && p.label_ar ? "rtl" : undefined}>{partLabel(p)}</span>
                     )}
+                    {isWall && (
+                      <div className="text-xs text-slate mt-1">
+                        {t("wallFinishFromCabinets")} <span className="tabular-nums" dir="ltr">{marked}</span>
+                      </div>
+                    )}
                     {isTop && Number(p.metres ?? 0) === 0 && (
                       <div className="text-xs text-slate mt-1">{t("countertopNoCabinets")}</div>
                     )}
@@ -531,6 +579,8 @@ function CountertopBlock({
                       `${Number(ct.run_mm)}`
                     ) : isCut ? (
                       dash
+                    ) : isWall ? (
+                      Number(p.length_mm)
                     ) : draft ? (
                       <NumberField
                         label={t("countertopPartLength")}
@@ -550,6 +600,8 @@ function CountertopBlock({
                   <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
                     {isTop || isCut ? (
                       dash
+                    ) : isWall ? (
+                      Number(p.width_mm)
                     ) : draft ? (
                       <NumberField
                         label={t("countertopPartWidth")}
@@ -567,7 +619,7 @@ function CountertopBlock({
                     )}
                   </td>
                   <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
-                    {isTop ? (
+                    {isTop || isWall ? (
                       dash
                     ) : draft ? (
                       <NumberField
@@ -591,6 +643,7 @@ function CountertopBlock({
                   {draft && (
                     <td className="px-2 py-2 whitespace-nowrap">
                       {!isTop &&
+                        !isWall &&
                         (confirming ? (
                           <div className="flex items-center gap-0.5">
                             <button
@@ -634,6 +687,8 @@ function CountertopBlock({
         </table>
       </div>
 
+      {!anyMarked && <p className="text-xs text-slate">{t("wallFinishHint")}</p>}
+
       {hasCutout && (
         <div>
           <span className="block text-xs text-slate mb-1">{t("countertopCutoutPrice")}</span>
@@ -673,7 +728,9 @@ function CountertopBlock({
             <option value="">{t("countertopChoosePart")}</option>
             {COUNTERTOP_TYPED_KINDS.map((k) => (
               <option key={k} value={k}>
-                {t(`countertopKind_${k}` as TKey)}
+                {k === "upstand" || k === "cladding"
+                  ? t(`wallFinishExtra_${k}` as TKey)
+                  : t(`countertopKind_${k}` as TKey)}
               </option>
             ))}
           </select>

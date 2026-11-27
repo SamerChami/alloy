@@ -65,13 +65,17 @@ export type QuotationItemRow = {
   price_warning: string | null;
   /** The cabinet counts toward its area's work surface (Stage 21). */
   has_countertop: boolean;
+  /** Wall behind the cabinet: none, an upstand or full cladding (Stage 21e). */
+  wall_finish: WallFinish;
 };
+
+export type WallFinish = "none" | "upstand" | "cladding";
 
 /** Column lists for `.select(...)`, kept next to the types they fill. */
 export const QUOTATION_COLUMNS =
   "id, code, client_id, project_id, title, status, issue_date, valid_until, discount_kind, discount_value, discount_jod, area_discount_jod, tax_pct, subtotal_jod, tax_jod, total_jod, price_display, notes, payment_terms_en, payment_terms_ar, root_id, revision, sent_at, decided_at, created_at";
 export const QUOTATION_ITEM_COLUMNS =
-  "id, quotation_id, product_id, size_id, section, category, item_no, code, description, description_ar, width_mm, height_mm, depth_mm, qty, unit_price_jod, line_total_jod, list_price_jod, unit_cost_jod, price_source, notes, sort_order, price_warning, has_countertop";
+  "id, quotation_id, product_id, size_id, section, category, item_no, code, description, description_ar, width_mm, height_mm, depth_mm, qty, unit_price_jod, line_total_jod, list_price_jod, unit_cost_jod, price_source, notes, sort_order, price_warning, has_countertop, wall_finish";
 
 /** Same flow as trigger quotations_before_write. */
 const FLOW: Record<QuoteStatus, QuoteStatus[]> = {

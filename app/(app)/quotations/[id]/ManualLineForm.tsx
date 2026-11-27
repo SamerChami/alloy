@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
 import { DEFAULT_CATEGORY } from "@/lib/quotationAreas";
+import type { WallFinish } from "@/lib/quotations";
 
 function whole(s: string): number | null {
   if (s.trim() === "") return null;
@@ -39,6 +40,7 @@ export function ManualLineForm({
   const [d, setD] = useState("");
   const [notes, setNotes] = useState("");
   const [hasCountertop, setHasCountertop] = useState(false);
+  const [wallFinish, setWallFinish] = useState<WallFinish>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +66,7 @@ export function ManualLineForm({
       depth_mm: whole(d),
       notes: notes.trim() || null,
       has_countertop: hasCountertop,
+      wall_finish: wallFinish,
       sort_order: nextSortOrder,
     });
     setBusy(false);
@@ -168,6 +171,14 @@ export function ManualLineForm({
             <input type="checkbox" checked={hasCountertop} onChange={(e) => setHasCountertop(e.target.checked)} />
             {t("takesCountertop")}
           </label>
+          <div>
+            <label className="block text-sm font-medium mb-1">{t("wallFinish")}</label>
+            <select className="input" value={wallFinish} onChange={(e) => setWallFinish(e.target.value as WallFinish)}>
+              <option value="none">{t("wallFinish_none")}</option>
+              <option value="upstand">{t("wallFinish_upstand")}</option>
+              <option value="cladding">{t("wallFinish_cladding")}</option>
+            </select>
+          </div>
           <div>
             <label className="block text-sm font-medium mb-1">{t("notes")}</label>
             <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
