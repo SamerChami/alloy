@@ -5,6 +5,7 @@ import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
 import { costSummary, type QuotationItemRow, type QuotationRow } from "@/lib/quotations";
 import { areaTotals, type QuotationAreaRow } from "@/lib/quotationAreas";
+import { marginAfterDiscounts } from "@/lib/quotationPaper";
 
 export function TotalsCard({
   quotation,
@@ -84,6 +85,21 @@ export function TotalsCard({
   const cost = costSummary(lines);
   const noCost = cost.revenue === 0 && cost.cost === 0;
   const marginPct = cost.revenue > 0 ? ((cost.margin / cost.revenue) * 100).toFixed(1) : null;
+  // Database figures (not the typing preview): the margin once every discount is taken off.
+  const totalDiscount = Number(quotation.area_discount_jod) + Number(quotation.discount_jod);
+  const afterDiscounts =
+    totalDiscount > 0 && !noCost
+      ? marginAfterDiscounts(
+          cost.revenue,
+          cost.cost,
+          Number(quotation.subtotal_jod) + Number(quotation.area_discount_jod),
+          totalDiscount,
+        )
+      : null;
+  const afterPct =
+    afterDiscounts && afterDiscounts.revenue > 0
+      ? ((afterDiscounts.margin / afterDiscounts.revenue) * 100).toFixed(1)
+      : null;
 
   return (
     <div className="card p-5 w-full max-w-sm ms-auto space-y-3">
@@ -114,7 +130,7 @@ export function TotalsCard({
                 <select
                   className="input w-20 py-1"
                   disabled={busy}
-                  aria-label={t("quoteDiscount")}
+                  aria-label={t("quoteDiscountType")}
                   value={kind}
                   onChange={(e) => {
                     const k = e.target.value as "amount" | "percent";
@@ -212,6 +228,15 @@ export function TotalsCard({
             {!noCost && marginPct !== null && ` (${marginPct} %)`}
           </span>
         </div>
+        {afterDiscounts && (
+          <div className="flex justify-between">
+            <span>{t("quoteMarginAfterDiscounts")}</span>
+            <span className={`tabular-nums ${afterDiscounts.margin < 0 ? "text-rust" : ""}`} dir="ltr">
+              {jod(afterDiscounts.margin)}
+              {afterPct !== null && ` (${afterPct} %)`}
+            </span>
+          </div>
+        )}
         {cost.unknownLines > 0 && (
           <p className="text-slate">
             {t("quoteCostUnknown")} <span dir="ltr">{cost.unknownLines}</span>

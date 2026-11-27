@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Copy, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Check, Copy, Plus, Printer, Trash2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
 import type { TKey } from "@/lib/i18n";
@@ -295,6 +295,19 @@ export function QuotationEditor({
                 )}
               </>
             )}
+            <Link
+              href={"/quotations/" + quotation.id + "/print"}
+              target="_blank"
+              className={`btn-ghost flex items-center gap-2 text-sm ${lines.length === 0 ? "opacity-50 pointer-events-none" : ""}`}
+              aria-disabled={lines.length === 0}
+              tabIndex={lines.length === 0 ? -1 : undefined}
+              onClick={(e) => {
+                if (lines.length === 0) e.preventDefault();
+              }}
+            >
+              <Printer size={15} aria-hidden />
+              {t("paperPrint")}
+            </Link>
             <button className="btn-ghost flex items-center gap-2 text-sm" disabled={busy} onClick={newRevision}>
               <Copy size={15} />
               {t("quoteNewRevision")}
@@ -419,6 +432,7 @@ export function QuotationEditor({
       {lines.length > 0 && (
         <PrintTextsCard
           groups={groups}
+          areas={areas}
           categories={categories}
           draft={draft}
           busy={busy}

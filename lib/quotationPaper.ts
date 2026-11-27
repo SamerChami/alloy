@@ -1,0 +1,221 @@
+/**
+ * The printed quotation (Stage 20d-3): what goes on the paper, as plain data.
+ *
+ * The client never sees the lines. Each AREA (Kitchen, Master bedroom, ...) is
+ * printed as one row per CATEGORY (Cabinets, Countertop, Accessories, ...) with
+ * its text and one amount.
+ *
+ * EVERY FIGURE COMES FROM THE DATABASE (quotations, quotation_areas,
+ * quotation_area_categories and, for one area printed alone, the function
+ * quotation_area_totals). Nothing is recomputed here beyond adding two stored
+ * discounts together for display.
+ *
+ * Two papers:
+ *   - combined: every area, then the quotation's own subtotal / discount / tax / total
+ *   - one area: that area alone, same quotation number; the discount shown is
+ *     the area's own discount plus its share of the discount on the whole
+ */
+import type { QuotationAreaCategoryRow, QuotationAreaRow } from "./quotationAreas";
+
+/** What the paper needs from the quotation header. */
+export type PaperQuotation = {
+  subtotal_jod: number;
+  discount_kind: "amount" | "percent";
+  discount_value: number;
+  discount_jod: number;
+  tax_pct: number;
+  tax_jod: number;
+  total_jod: number;
+};
+
+/** One row of the database function quotation_area_totals(quotation). */
+export type AreaTotalsRow = {
+  area: string;
+  name_ar: string | null;
+  sort_order: number;
+  subtotal_jod: number;
+  area_discount_jod: number;
+  net_jod: number;
+  share_discount_jod: number;
+  tax_jod: number;
+  total_jod: number;
+};
+
+export type PaperRow = {
+  category: string;
+  /** Arabic name; falls back to the English one. */
+  categoryAr: string;
+  includesEn: string;
+  /** Arabic text; falls back to the English one. */
+  includesAr: string;
+  amount: number;
+};
+
+export type PaperArea = {
+  /** "" = the lines with no area. */
+  name: string;
+  /** Arabic name; falls back to the English one ("" stays ""). */
+  nameAr: string;
+  rows: PaperRow[];
+  /** Sum of the rows, before the area's discount. */
+  subtotal: number;
+  /** The area's own discount (0 when none). Shown inside the area only on the combined paper. */
+  discount: number;
+  /** Set when the area discount was typed as a percent. */
+  discountPercent: number | null;
+  /** subtotal - discount */
+  net: number;
+};
+
+export type PaperTotals = {
+  subtotal: number;
+  discount: number;
+  /** Set when the discount shown is one percent discount (not a mix, not an amount). */
+  discountPercent: number | null;
+  taxPct: number;
+  tax: number;
+  total: number;
+};
+
+export type PaperModel = {
+  /** True when one area is printed alone. */
+  single: boolean;
+  areas: PaperArea[];
+  totals: PaperTotals;
+};
+
+/** URL value for the area with no name. */
+export const GENERAL_AREA_PARAM = "__general";
+
+export function areaToParam(name: string): string {
+  return name === "" ? GENERAL_AREA_PARAM : name;
+}
+
+/** `undefined` / empty = the whole quotation. */
+export function paramToArea(param: string | null | undefined): string | null {
+  if (param == null || param === "") return null;
+  return param === GENERAL_AREA_PARAM ? "" : param.trim();
+}
+
+function n(v: number | string | null | undefined): number {
+  const x = Number(v ?? 0);
+  return Number.isFinite(x) ? x : 0;
+}
+function r3(v: number): number {
+  return Math.round(v * 1000 + Math.sign(v) * 1e-6) / 1000 + 0;
+}
+function text(v: string | null | undefined): string {
+  return (v ?? "").trim();
+}
+
+/** The areas that have lines, in their printed order. */
+export function printableAreas(areas: QuotationAreaRow[]): QuotationAreaRow[] {
+  return areas
+    .filter((a) => n(a.line_count) > 0)
+    .sort((a, b) => a.sort_order - b.sort_order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+function buildArea(a: QuotationAreaRow, categoryRows: QuotationAreaCategoryRow[]): PaperArea {
+  const rows = categoryRows
+    .filter((r) => r.area === a.name && n(r.line_count) > 0)
+    .sort((x, y) => x.sort_order - y.sort_order || (x.category < y.category ? -1 : x.category > y.category ? 1 : 0))
+    .map((r) => ({
+      category: r.category,
+      categoryAr: text(r.category_ar) || r.category,
+      includesEn: text(r.includes_en),
+      includesAr: text(r.includes_ar) || text(r.includes_en),
+      amount: n(r.amount_jod),
+    }));
+  const discount = n(a.discount_jod);
+  return {
+    name: a.name,
+    nameAr: text(a.name_ar) || a.name,
+    rows,
+    subtotal: n(a.subtotal_jod),
+    discount,
+    discountPercent: discount > 0 && a.discount_kind === "percent" ? n(a.discount_value) : null,
+    net: n(a.net_jod),
+  };
+}
+
+/**
+ * The paper for the whole quotation (`area` null) or for one area.
+ * Returns null when there is nothing to print: no area has lines, the asked
+ * area does not exist or has no lines, or its database totals are missing.
+ */
+export function buildPaper(
+  q: PaperQuotation,
+  areas: QuotationAreaRow[],
+  categoryRows: QuotationAreaCategoryRow[],
+  areaTotals: AreaTotalsRow[],
+  area: string | null,
+): PaperModel | null {
+  const printable = printableAreas(areas);
+  if (printable.length === 0) return null;
+  const headerPercent = n(q.discount_jod) > 0 && q.discount_kind === "percent" ? n(q.discount_value) : null;
+
+  if (area === null) {
+    return {
+      single: false,
+      areas: printable.map((a) => buildArea(a, categoryRows)),
+      totals: {
+        subtotal: n(q.subtotal_jod),
+        discount: n(q.discount_jod),
+        discountPercent: headerPercent,
+        taxPct: n(q.tax_pct),
+        tax: n(q.tax_jod),
+        total: n(q.total_jod),
+      },
+    };
+  }
+
+  const row = printable.find((a) => a.name === area);
+  const t = areaTotals.find((x) => x.area === area);
+  if (!row || !t) return null;
+  const built = buildArea(row, categoryRows);
+  const own = n(t.area_discount_jod);
+  const share = n(t.share_discount_jod);
+  let percent: number | null = null;
+  if (own > 0 && share === 0) percent = built.discountPercent;
+  else if (own === 0 && share > 0) percent = headerPercent;
+  return {
+    single: true,
+    areas: [built],
+    totals: {
+      subtotal: n(t.subtotal_jod),
+      discount: r3(own + share),
+      discountPercent: percent,
+      taxPct: n(q.tax_pct),
+      tax: n(t.tax_jod),
+      total: n(t.total_jod),
+    },
+  };
+}
+
+/** "27 / 11 / 2026" from a YYYY-MM-DD date; "" when there is none. */
+export function paperDate(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? `${m[3]} / ${m[2]} / ${m[1]}` : "";
+}
+
+/** "1,443.620": fils, thousands separator, no currency (the column header names it). */
+export function paperAmount(v: number | null | undefined): string {
+  return n(v).toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+}
+
+/**
+ * Internal margin once the discounts are taken off (never printed).
+ * `revenue` and `cost` cover only the lines whose cost is known (see
+ * costSummary); the discounts are spread over ALL lines in proportion, so the
+ * known-cost lines carry `revenue / linesTotal` of them.
+ */
+export function marginAfterDiscounts(
+  revenue: number,
+  cost: number,
+  linesTotal: number,
+  totalDiscount: number,
+): { revenue: number; margin: number } {
+  const share = linesTotal > 0 ? (n(totalDiscount) * n(revenue)) / linesTotal : 0;
+  const net = r3(n(revenue) - share);
+  return { revenue: net, margin: r3(net - n(cost)) };
+}

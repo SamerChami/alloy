@@ -4,12 +4,13 @@ import { useId, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
-import type { AreaGroup, QuotationAreaCategoryRow, QuoteCategoryRow } from "@/lib/quotationAreas";
+import type { AreaGroup, QuotationAreaCategoryRow, QuotationAreaRow, QuoteCategoryRow } from "@/lib/quotationAreas";
 
 type Patch = Record<string, string | number | null>;
 
 export function PrintTextsCard({
   groups,
+  areas,
   categories,
   draft,
   busy,
@@ -17,13 +18,14 @@ export function PrintTextsCard({
   onReset,
 }: {
   groups: AreaGroup<{ id: string }>[];
+  areas: QuotationAreaRow[];
   categories: QuoteCategoryRow[];
   draft: boolean;
   busy: boolean;
   onUpdate: (area: string, category: string, patch: Patch) => Promise<boolean>;
   onReset: (area: string, category: string) => Promise<boolean>;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   return (
     <div className="card p-5">
@@ -32,7 +34,7 @@ export function PrintTextsCard({
       <div className="space-y-5">
         {groups.map((g) => (
           <div key={g.area || "__none"}>
-            <h3 className="text-sm font-semibold mb-2">{g.area || t("quoteNoSection")}</h3>
+            <h3 className="text-sm font-semibold mb-2">{(lang === "ar" && areas.find((a) => a.name === g.area)?.name_ar) || g.area || t("quoteNoSection")}</h3>
             <div className="space-y-3">
               {g.categories.map((c) => (
                 <CategoryTexts

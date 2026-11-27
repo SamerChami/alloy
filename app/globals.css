@@ -33,3 +33,31 @@ body {
   outline: 2px solid theme("colors.brass");
   outline-offset: 2px;
 }
+
+/* Printed quotation (Stage 20d-3) */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+.paper-sheet {
+  padding: 12mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  .paper-page {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .paper-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    width: auto !important;
+    padding: 0 !important;
+  }
+  .paper-block {
+    break-inside: avoid;
+  }
+}

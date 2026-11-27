@@ -18,6 +18,8 @@ const config: Config = {
         sage:   "#5B6E5A",   // success / approved
         rust:   "#A6492E",   // alerts / overdue
         line:   "#D9D5CE",
+        gold:     "#89764B",   // ALLOY logo gold (print rules)
+        graphite: "#414042",   // ALLOY logo graphite (print text)
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
