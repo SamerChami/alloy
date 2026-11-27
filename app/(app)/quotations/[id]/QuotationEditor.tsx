@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Copy, Plus, Trash2, Upload } from "lucide-react";
@@ -361,6 +361,7 @@ export function QuotationEditor({
         <DetailField
           label={t("quotePaymentTermsEn")}
           multiline
+          dir="ltr"
           value={quotation.payment_terms_en ?? ""}
           editable={draft}
           onSave={(v) => updateQuotation({ payment_terms_en: v.trim() || null })}
@@ -392,6 +393,8 @@ export function QuotationEditor({
             onRemove={removeLine}
             onUpdateArea={updateArea}
             onRenameArea={renameArea}
+            error={error}
+            onClearError={() => setError(null)}
           />
         )}
         {draft && (
@@ -416,6 +419,7 @@ export function QuotationEditor({
       {lines.length > 0 && (
         <PrintTextsCard
           groups={groups}
+          categories={categories}
           draft={draft}
           busy={busy}
           onUpdate={updateAreaCategory}
@@ -489,6 +493,7 @@ function DetailField({
   hint?: string;
   dir?: "ltr" | "rtl";
 }) {
+  const id = useId();
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? value;
 
@@ -502,12 +507,13 @@ function DetailField({
 
   return (
     <div className={multiline ? "md:col-span-2" : undefined}>
-      <label className="block text-xs text-slate mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs text-slate mb-1">{label}</label>
       {editable ? (
         multiline ? (
-          <textarea className="input" rows={2} dir={dir} value={shown} onChange={(e) => setText(e.target.value)} onBlur={commit} />
+          <textarea id={id} className="input" rows={2} dir={dir} value={shown} onChange={(e) => setText(e.target.value)} onBlur={commit} />
         ) : (
           <input
+            id={id}
             className="input"
             type={type}
             dir={type === "date" ? "ltr" : undefined}
@@ -517,7 +523,7 @@ function DetailField({
           />
         )
       ) : (
-        <p className="text-sm font-medium whitespace-pre-wrap" dir={type === "date" ? "ltr" : dir}>
+        <p id={id} className="text-sm font-medium whitespace-pre-wrap" dir={type === "date" ? "ltr" : dir}>
           {value || "—"}
         </p>
       )}

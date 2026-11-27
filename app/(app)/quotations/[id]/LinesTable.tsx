@@ -44,6 +44,8 @@ export function LinesTable({
   onRemove,
   onUpdateArea,
   onRenameArea,
+  error,
+  onClearError,
 }: {
   lines: QuotationItemRow[];
   areas: QuotationAreaRow[];
@@ -56,6 +58,9 @@ export function LinesTable({
   onRemove: (id: string) => Promise<boolean>;
   onUpdateArea: (name: string, patch: Record<string, string | number | null>) => Promise<boolean>;
   onRenameArea: (oldName: string, newName: string) => Promise<boolean>;
+  /** The page's current error text, shown inside an open area form. */
+  error: string | null;
+  onClearError: () => void;
 }) {
   const { t, lang } = useLang();
   const [typed, setTyped] = useState<Record<string, Typed>>({});
@@ -143,6 +148,7 @@ export function LinesTable({
     focusNext.current = `areaName:${g.area}`;
     setEdit(null);
     setAreaError(false);
+    onClearError();
     setAreaEdit({
       area: g.area,
       name: g.area,
@@ -153,6 +159,8 @@ export function LinesTable({
   }
 
   function cancelAreaEdit(area: string) {
+    onClearError();
+    setAreaError(false);
     focusNext.current = `areaBtn:${area}`;
     setAreaEdit(null);
   }
@@ -165,6 +173,7 @@ export function LinesTable({
       return;
     }
     setAreaError(false);
+    onClearError();
     const newName = areaEdit.name.trim();
     let name = g.area;
     if (newName !== g.area) {
@@ -224,12 +233,23 @@ export function LinesTable({
               <tr className="bg-mist/60">
                 <td colSpan={draft ? 8 : 7} className="px-2 py-2 text-xs font-semibold text-slate uppercase tracking-wider">
                   <div className="flex items-center justify-between gap-2">
-                    <span>
-                      {g.area || t("quoteNoSection")}
-                      {g.row?.name_ar && (
-                        <span className="ms-2 normal-case font-normal text-slate" dir="rtl">
-                          {g.row.name_ar}
-                        </span>
+                    <span className="flex items-baseline gap-2">
+                      {!g.area ? (
+                        t("quoteNoSection")
+                      ) : lang === "ar" && g.row?.name_ar ? (
+                        <>
+                          <span dir="rtl">{g.row.name_ar}</span>
+                          <span className="normal-case font-normal text-slate">{g.area}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{g.area}</span>
+                          {g.row?.name_ar && (
+                            <span className="normal-case font-normal text-slate" dir="rtl">
+                              {g.row.name_ar}
+                            </span>
+                          )}
+                        </>
                       )}
                     </span>
                     {draft && (
@@ -299,6 +319,7 @@ export function LinesTable({
                             className="input"
                             type="number"
                             min="0"
+                            max={areaEdit.kind === "percent" ? 100 : undefined}
                             step="0.001"
                             dir="ltr"
                             aria-invalid={areaError}
@@ -306,6 +327,11 @@ export function LinesTable({
                             onChange={(e) => setAreaEdit({ ...areaEdit, value: e.target.value })}
                           />
                         </div>
+                        {(areaError || error) && (
+                          <p role="alert" className="text-rust text-sm sm:col-span-2 lg:col-span-4">
+                            {areaError ? t("quoteAreaDiscountInvalid") : error}
+                          </p>
+                        )}
                         <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
                           <button className="btn-ghost" onClick={() => cancelAreaEdit(g.area)}>
                             {t("cancel")}
@@ -324,7 +350,7 @@ export function LinesTable({
                   <tr className="bg-mist/30">
                     <td colSpan={draft ? 8 : 7} className="ps-6 pe-2 py-1.5 text-xs font-medium">
                       <div className="flex items-center justify-between gap-2">
-                        <span>{c.category}</span>
+                        <span>{lang === "ar" && c.row?.category_ar ? c.row.category_ar : c.category}</span>
                         <span className="tabular-nums" dir="ltr">{jod(c.amount)}</span>
                       </div>
                     </td>
@@ -611,7 +637,10 @@ export function LinesTable({
                     <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
                       {t("quoteAreaDiscount")}
                       {g.row.discount_kind === "percent" && (
-                        <span dir="ltr"> ({Number(g.row.discount_value)} %)</span>
+                        <>
+                          {" "}
+                          <span dir="ltr">({Number(g.row.discount_value)} %)</span>
+                        </>
                       )}
                     </td>
                     <td className="px-2 py-2 text-end tabular-nums font-medium whitespace-nowrap" dir="ltr">

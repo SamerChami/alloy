@@ -114,6 +114,7 @@ export function TotalsCard({
                 <select
                   className="input w-20 py-1"
                   disabled={busy}
+                  aria-label={t("quoteDiscount")}
                   value={kind}
                   onChange={(e) => {
                     const k = e.target.value as "amount" | "percent";
@@ -131,6 +132,7 @@ export function TotalsCard({
                   min="0"
                   step="0.001"
                   dir="ltr"
+                  aria-label={t("quoteDiscount")}
                   value={value}
                   onChange={(e) => {
                     setValue(e.target.value);
@@ -172,6 +174,7 @@ export function TotalsCard({
                 max="100"
                 step="0.01"
                 dir="ltr"
+                aria-label={t("quoteTax")}
                 value={tax}
                 onChange={(e) => {
                   setTax(e.target.value);
