@@ -1,6 +1,14 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase-server";
 import { QUOTATION_COLUMNS, QUOTATION_ITEM_COLUMNS, type QuotationItemRow } from "@/lib/quotations";
+import {
+  QUOTATION_AREA_CATEGORY_COLUMNS,
+  QUOTATION_AREA_COLUMNS,
+  QUOTE_CATEGORY_COLUMNS,
+  type QuotationAreaCategoryRow,
+  type QuotationAreaRow,
+  type QuoteCategoryRow,
+} from "@/lib/quotationAreas";
 import { QuotationEditor, type FamilyMember, type QuotationWithClient } from "./QuotationEditor";
 import { QuotationNotFound } from "./QuotationNotFound";
 import type { CatalogueItem, CatalogueSize } from "./CataloguePicker";
@@ -30,7 +38,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
   const q = quotation as unknown as QuotationWithClient;
 
   const rootId = q.root_id ?? q.id;
-  const [{ data: lines }, { data: family }] = await Promise.all([
+  const [{ data: lines }, { data: family }, { data: areas }, { data: areaCategories }, { data: categories }] = await Promise.all([
     supabase
       .from("quotation_items")
       .select(QUOTATION_ITEM_COLUMNS)
@@ -42,6 +50,14 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       .select("id, code, status, revision")
       .or(`id.eq.${rootId},root_id.eq.${rootId}`)
       .order("revision"),
+    supabase
+      .from("quotation_areas")
+      .select(QUOTATION_AREA_COLUMNS)
+      .eq("quotation_id", id)
+      .order("sort_order")
+      .order("name"),
+    supabase.from("quotation_area_categories").select(QUOTATION_AREA_CATEGORY_COLUMNS).eq("quotation_id", id),
+    supabase.from("quote_categories").select(QUOTE_CATEGORY_COLUMNS).order("sort_order"),
   ]);
 
   // The catalogue is needed only while the quotation is a draft.
@@ -83,6 +99,9 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       quotation={q}
       lines={(lines ?? []) as unknown as QuotationItemRow[]}
       family={(family ?? []) as FamilyMember[]}
+      areas={(areas ?? []) as unknown as QuotationAreaRow[]}
+      areaCategories={(areaCategories ?? []) as unknown as QuotationAreaCategoryRow[]}
+      categories={(categories ?? []) as unknown as QuoteCategoryRow[]}
       catalogue={catalogue}
       sizes={sizes}
     />

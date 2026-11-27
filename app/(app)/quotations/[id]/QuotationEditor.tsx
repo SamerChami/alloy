@@ -19,9 +19,19 @@ import {
   type QuotationItemRow,
   type QuotationRow,
 } from "@/lib/quotations";
+import {
+  QUOTATION_AREA_CATEGORY_COLUMNS,
+  QUOTATION_AREA_COLUMNS,
+  categoryChoices,
+  groupByAreaCategory,
+  type QuotationAreaCategoryRow,
+  type QuotationAreaRow,
+  type QuoteCategoryRow,
+} from "@/lib/quotationAreas";
 import { StatusBadge } from "../StatusBadge";
 import { CataloguePicker, type CatalogueItem, type CatalogueSize } from "./CataloguePicker";
 import { LinesTable } from "./LinesTable";
+import { PrintTextsCard } from "./PrintTextsCard";
 import { ManualLineForm } from "./ManualLineForm";
 import { SketchUpImportDialog } from "./SketchUpImportDialog";
 import { TotalsCard } from "./TotalsCard";
@@ -38,12 +48,18 @@ export function QuotationEditor({
   quotation: initialQuotation,
   lines: initialLines,
   family,
+  areas: initialAreas,
+  areaCategories: initialAreaCategories,
+  categories,
   catalogue,
   sizes,
 }: {
   quotation: QuotationWithClient;
   lines: QuotationItemRow[];
   family: FamilyMember[];
+  areas: QuotationAreaRow[];
+  areaCategories: QuotationAreaCategoryRow[];
+  categories: QuoteCategoryRow[];
   catalogue: CatalogueItem[];
   sizes: CatalogueSize[];
 }) {
@@ -51,6 +67,8 @@ export function QuotationEditor({
   const router = useRouter();
   const [quotation, setQuotation] = useState(initialQuotation);
   const [lines, setLines] = useState(initialLines);
+  const [areas, setAreas] = useState(initialAreas);
+  const [areaCategories, setAreaCategories] = useState(initialAreaCategories);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
@@ -73,7 +91,7 @@ export function QuotationEditor({
 
   /** Read the quotation and its lines again: what the database says is what we show. */
   async function reload() {
-    const [{ data: q }, { data: l }] = await Promise.all([
+    const [{ data: q }, { data: l }, { data: a }, { data: ac }] = await Promise.all([
       supabase.from("quotations").select(QUOTATION_COLUMNS).eq("id", quotation.id).maybeSingle(),
       supabase
         .from("quotation_items")
@@ -81,9 +99,21 @@ export function QuotationEditor({
         .eq("quotation_id", quotation.id)
         .order("sort_order")
         .order("id"),
+      supabase
+        .from("quotation_areas")
+        .select(QUOTATION_AREA_COLUMNS)
+        .eq("quotation_id", quotation.id)
+        .order("sort_order")
+        .order("name"),
+      supabase
+        .from("quotation_area_categories")
+        .select(QUOTATION_AREA_CATEGORY_COLUMNS)
+        .eq("quotation_id", quotation.id),
     ]);
     if (q) setQuotation((prev) => ({ ...prev, ...(q as unknown as QuotationRow) }));
     if (l) setLines(l as unknown as QuotationItemRow[]);
+    if (a) setAreas(a as unknown as QuotationAreaRow[]);
+    if (ac) setAreaCategories(ac as unknown as QuotationAreaCategoryRow[]);
   }
 
   /** Every write: run it, show the database's message if it refuses, then reload. */
@@ -106,6 +136,28 @@ export function QuotationEditor({
     write(() => supabase.from("quotations").update(patch).eq("id", quotation.id));
   const updateLine = (id: string, patch: Patch) =>
     write(() => supabase.from("quotation_items").update(patch).eq("id", id));
+  const updateArea = (name: string, patch: Patch) =>
+    write(() => supabase.from("quotation_areas").update(patch).eq("quotation_id", quotation.id).eq("name", name));
+  const updateAreaCategory = (area: string, category: string, patch: Patch) =>
+    write(() =>
+      supabase
+        .from("quotation_area_categories")
+        .update(patch)
+        .eq("quotation_id", quotation.id)
+        .eq("area", area)
+        .eq("category", category),
+    );
+  const resetAreaCategory = (area: string, category: string) =>
+    write(() =>
+      supabase
+        .from("quotation_area_categories")
+        .delete()
+        .eq("quotation_id", quotation.id)
+        .eq("area", area)
+        .eq("category", category),
+    );
+  const renameArea = (oldName: string, newName: string) =>
+    write(() => supabase.rpc("quotation_rename_area", { p_quotation_id: quotation.id, p_old: oldName, p_new: newName }));
   const removeLine = (id: string) => write(() => supabase.from("quotation_items").delete().eq("id", id));
 
   async function changeStatus(status: QuoteStatus) {
@@ -141,6 +193,11 @@ export function QuotationEditor({
 
   const allowed = nextStatuses(quotation.status);
   const sections = sectionNames(lines);
+  const categoryNames = categoryChoices(
+    categories,
+    lines.map((l) => l.category),
+  );
+  const groups = groupByAreaCategory(lines, areas, areaCategories);
   const nextSort = lines.reduce((m, l) => Math.max(m, l.sort_order), 0) + 1;
   const validityPassed = isPastValidity(quotation.status, quotation.valid_until, today);
   const editableMeta = draft || quotation.status === "sent";
@@ -301,6 +358,21 @@ export function QuotationEditor({
           editable={editableMeta}
           onSave={(v) => updateQuotation({ notes: v.trim() || null })}
         />
+        <DetailField
+          label={t("quotePaymentTermsEn")}
+          multiline
+          value={quotation.payment_terms_en ?? ""}
+          editable={draft}
+          onSave={(v) => updateQuotation({ payment_terms_en: v.trim() || null })}
+        />
+        <DetailField
+          label={t("quotePaymentTermsAr")}
+          multiline
+          dir="rtl"
+          value={quotation.payment_terms_ar ?? ""}
+          editable={draft}
+          onSave={(v) => updateQuotation({ payment_terms_ar: v.trim() || null })}
+        />
       </div>
 
       {/* D. Lines */}
@@ -309,7 +381,18 @@ export function QuotationEditor({
         {lines.length === 0 ? (
           <p className="text-sm text-slate">{t("quoteNoLinesYet")}</p>
         ) : (
-          <LinesTable lines={lines} draft={draft} busy={busy} onUpdate={updateLine} onRemove={removeLine} />
+          <LinesTable
+            lines={lines}
+            areas={areas}
+            areaCategories={areaCategories}
+            categoryNames={categoryNames}
+            draft={draft}
+            busy={busy}
+            onUpdate={updateLine}
+            onRemove={removeLine}
+            onUpdateArea={updateArea}
+            onRenameArea={renameArea}
+          />
         )}
         {draft && (
           <div className="mt-4 flex flex-wrap gap-3">
@@ -329,8 +412,26 @@ export function QuotationEditor({
         )}
       </div>
 
+      {/* D2. What the client will read */}
+      {lines.length > 0 && (
+        <PrintTextsCard
+          groups={groups}
+          draft={draft}
+          busy={busy}
+          onUpdate={updateAreaCategory}
+          onReset={resetAreaCategory}
+        />
+      )}
+
       {/* E. Totals */}
-      <TotalsCard quotation={quotation} lines={lines} draft={draft} busy={busy} onUpdate={updateQuotation} />
+      <TotalsCard
+        quotation={quotation}
+        lines={lines}
+        areas={areas}
+        draft={draft}
+        busy={busy}
+        onUpdate={updateQuotation}
+      />
 
       {pickerOpen && draft && (
         <CataloguePicker
@@ -338,6 +439,7 @@ export function QuotationEditor({
           catalogue={catalogue}
           sizes={sizes}
           sections={sections}
+          categoryNames={categoryNames}
           onClose={() => setPickerOpen(false)}
           onAdded={reload}
         />
@@ -355,6 +457,7 @@ export function QuotationEditor({
         <ManualLineForm
           quotationId={quotation.id}
           sections={sections}
+          categoryNames={categoryNames}
           nextSortOrder={nextSort}
           onClose={() => setManualOpen(false)}
           onAdded={reload}
@@ -374,6 +477,7 @@ function DetailField({
   multiline,
   required,
   hint,
+  dir,
 }: {
   label: string;
   value: string;
@@ -383,6 +487,7 @@ function DetailField({
   multiline?: boolean;
   required?: boolean;
   hint?: string;
+  dir?: "ltr" | "rtl";
 }) {
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? value;
@@ -400,7 +505,7 @@ function DetailField({
       <label className="block text-xs text-slate mb-1">{label}</label>
       {editable ? (
         multiline ? (
-          <textarea className="input" rows={2} value={shown} onChange={(e) => setText(e.target.value)} onBlur={commit} />
+          <textarea className="input" rows={2} dir={dir} value={shown} onChange={(e) => setText(e.target.value)} onBlur={commit} />
         ) : (
           <input
             className="input"
@@ -412,7 +517,7 @@ function DetailField({
           />
         )
       ) : (
-        <p className="text-sm font-medium whitespace-pre-wrap" dir={type === "date" ? "ltr" : undefined}>
+        <p className="text-sm font-medium whitespace-pre-wrap" dir={type === "date" ? "ltr" : dir}>
           {value || "—"}
         </p>
       )}

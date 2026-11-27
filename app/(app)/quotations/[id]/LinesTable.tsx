@@ -1,26 +1,25 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Check, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Pencil, Settings2, Trash2, X } from "lucide-react";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
-import {
-  dimsLabel,
-  groupBySection,
-  priceChanged,
-  sectionNames,
-  type QuotationItemRow,
-} from "@/lib/quotations";
+import { dimsLabel, priceChanged, sectionNames, type QuotationItemRow } from "@/lib/quotations";
+import { groupByAreaCategory, type QuotationAreaCategoryRow, type QuotationAreaRow } from "@/lib/quotationAreas";
+import type { DiscountKind } from "@/lib/quotationTotals";
 
 /** Light rust over white, painted as an image so the sticky cell stays opaque. */
 const RUST_TINT_OPAQUE = "[background-image:linear-gradient(rgb(166_73_46/0.1),rgb(166_73_46/0.1))]";
 
-type Typed ={ qty?: string; price?: string };
+type Typed = { qty?: string; price?: string };
+
+type AreaEdit = { area: string; name: string; nameAr: string; kind: DiscountKind; value: string };
 
 type Edit = {
   id: string;
   description: string;
   section: string;
+  category: string;
   notes: string;
   code: string;
   w: string;
@@ -36,21 +35,33 @@ function whole(s: string): number | null {
 
 export function LinesTable({
   lines,
+  areas,
+  areaCategories,
+  categoryNames,
   draft,
   busy,
   onUpdate,
   onRemove,
+  onUpdateArea,
+  onRenameArea,
 }: {
   lines: QuotationItemRow[];
+  areas: QuotationAreaRow[];
+  areaCategories: QuotationAreaCategoryRow[];
+  categoryNames: string[];
   draft: boolean;
   busy: boolean;
   /** One update of the named columns on one line; the database does the rest. */
   onUpdate: (id: string, patch: Record<string, string | number | null>) => Promise<boolean>;
   onRemove: (id: string) => Promise<boolean>;
+  onUpdateArea: (name: string, patch: Record<string, string | number | null>) => Promise<boolean>;
+  onRenameArea: (oldName: string, newName: string) => Promise<boolean>;
 }) {
   const { t, lang } = useLang();
   const [typed, setTyped] = useState<Record<string, Typed>>({});
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [areaEdit, setAreaEdit] = useState<AreaEdit | null>(null);
+  const [areaError, setAreaError] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const uid = useId();
   const els = useRef<Record<string, HTMLElement | null>>({});
@@ -64,7 +75,7 @@ export function LinesTable({
     els.current[key]?.focus({ preventScroll: true });
   });
 
-  const groups = groupBySection(lines);
+  const groups = groupByAreaCategory(lines, areas, areaCategories);
   const names = sectionNames(lines);
   let running = 0;
 
@@ -89,10 +100,12 @@ export function LinesTable({
 
   function startEdit(l: QuotationItemRow) {
     focusNext.current = `desc:${l.id}`;
+    setAreaEdit(null);
     setEdit({
       id: l.id,
       description: l.description,
       section: l.section ?? "",
+      category: l.category,
       notes: l.notes ?? "",
       code: l.code ?? "",
       w: l.width_mm != null ? String(l.width_mm) : "",
@@ -106,6 +119,7 @@ export function LinesTable({
     const patch: Record<string, string | number | null> = {
       description: edit.description.trim(),
       section: edit.section.trim() || null,
+      category: edit.category.trim() || null,
       notes: edit.notes.trim() || null,
     };
     if (l.price_source === "manual") {
@@ -125,6 +139,48 @@ export function LinesTable({
     setEdit(null);
   }
 
+  function startAreaEdit(g: (typeof groups)[number]) {
+    focusNext.current = `areaName:${g.area}`;
+    setEdit(null);
+    setAreaError(false);
+    setAreaEdit({
+      area: g.area,
+      name: g.area,
+      nameAr: g.row?.name_ar ?? "",
+      kind: g.row?.discount_kind ?? "percent",
+      value: String(Number(g.row?.discount_value ?? 0)),
+    });
+  }
+
+  function cancelAreaEdit(area: string) {
+    focusNext.current = `areaBtn:${area}`;
+    setAreaEdit(null);
+  }
+
+  async function saveAreaEdit(g: (typeof groups)[number]) {
+    if (!areaEdit) return;
+    const n = Number(areaEdit.value);
+    if (areaEdit.value.trim() === "" || !Number.isFinite(n) || n < 0 || (areaEdit.kind === "percent" && n > 100)) {
+      setAreaError(true);
+      return;
+    }
+    setAreaError(false);
+    const newName = areaEdit.name.trim();
+    let name = g.area;
+    if (newName !== g.area) {
+      if (!(await onRenameArea(g.area, newName))) return;
+      name = newName;
+    }
+    const patch: Record<string, string | number | null> = {};
+    const ar = areaEdit.nameAr.trim() || null;
+    if (ar !== (g.row?.name_ar ?? null)) patch.name_ar = ar;
+    if (areaEdit.kind !== (g.row?.discount_kind ?? "percent")) patch.discount_kind = areaEdit.kind;
+    if (n !== Number(g.row?.discount_value ?? 0)) patch.discount_value = n;
+    if (Object.keys(patch).length > 0 && !(await onUpdateArea(name, patch))) return;
+    focusNext.current = `areaBtn:${name}`;
+    setAreaEdit(null);
+  }
+
   /** Ref callback that records a focus target by key (e.g. "pencil:<line id>"). */
   const reg = (key: string) => (el: HTMLElement | null) => {
     els.current[key] = el;
@@ -138,6 +194,11 @@ export function LinesTable({
       <datalist id="line-sections">
         {names.map((s) => (
           <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="line-categories">
+        {categoryNames.map((c) => (
+          <option key={c} value={c} />
         ))}
       </datalist>
       <table className="w-full min-w-[850px] text-sm">
@@ -159,13 +220,116 @@ export function LinesTable({
         </thead>
         <tbody>
           {groups.map((g) => (
-            <GroupRows key={g.section || "__none"}>
+            <GroupRows key={g.area || "__none"}>
               <tr className="bg-mist/60">
                 <td colSpan={draft ? 8 : 7} className="px-2 py-2 text-xs font-semibold text-slate uppercase tracking-wider">
-                  {g.section || t("quoteNoSection")}
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      {g.area || t("quoteNoSection")}
+                      {g.row?.name_ar && (
+                        <span className="ms-2 normal-case font-normal text-slate" dir="rtl">
+                          {g.row.name_ar}
+                        </span>
+                      )}
+                    </span>
+                    {draft && (
+                      <button
+                        ref={reg(`areaBtn:${g.area}`)}
+                        className="btn-ghost p-1.5"
+                        onClick={() => startAreaEdit(g)}
+                        aria-label={t("quoteAreaSettings")}
+                        title={t("quoteAreaSettings")}
+                      >
+                        <Settings2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
-              {g.lines.map((l) => {
+              {draft && areaEdit?.area === g.area && (
+                <tr className="border-b border-line">
+                  <td colSpan={8} className="bg-mist/60 px-3 py-3">
+                    <div className="sticky start-0 w-[calc(100cqw-1.5rem)] max-w-full">
+                      <div
+                        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+                            e.preventDefault();
+                            saveAreaEdit(g);
+                          } else if (e.key === "Escape") cancelAreaEdit(g.area);
+                        }}
+                      >
+                        <div>
+                          <label htmlFor={fid(g.area, "aname")} className="block text-xs text-slate mb-1">{t("quoteAreaName")}</label>
+                          <input
+                            id={fid(g.area, "aname")}
+                            ref={reg(`areaName:${g.area}`)}
+                            className="input"
+                            placeholder={t("quoteSectionHint")}
+                            value={areaEdit.name}
+                            onChange={(e) => setAreaEdit({ ...areaEdit, name: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={fid(g.area, "anamear")} className="block text-xs text-slate mb-1">{t("quoteAreaNameAr")}</label>
+                          <input
+                            id={fid(g.area, "anamear")}
+                            className="input"
+                            dir="rtl"
+                            value={areaEdit.nameAr}
+                            onChange={(e) => setAreaEdit({ ...areaEdit, nameAr: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={fid(g.area, "akind")} className="block text-xs text-slate mb-1">{t("quoteDiscount")}</label>
+                          <select
+                            id={fid(g.area, "akind")}
+                            className="input"
+                            value={areaEdit.kind}
+                            onChange={(e) => setAreaEdit({ ...areaEdit, kind: e.target.value as DiscountKind })}
+                          >
+                            <option value="percent">{t("quoteDiscountPercent")}</option>
+                            <option value="amount">{t("quoteDiscountAmount")}</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor={fid(g.area, "aval")} className="block text-xs text-slate mb-1">{t("quoteAreaDiscount")}</label>
+                          <input
+                            id={fid(g.area, "aval")}
+                            className="input"
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            dir="ltr"
+                            aria-invalid={areaError}
+                            value={areaEdit.value}
+                            onChange={(e) => setAreaEdit({ ...areaEdit, value: e.target.value })}
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
+                          <button className="btn-ghost" onClick={() => cancelAreaEdit(g.area)}>
+                            {t("cancel")}
+                          </button>
+                          <button className="btn-primary" disabled={busy} onClick={() => saveAreaEdit(g)}>
+                            {t("save")}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {g.categories.map((c) => (
+                <GroupRows key={c.category}>
+                  <tr className="bg-mist/30">
+                    <td colSpan={draft ? 8 : 7} className="ps-6 pe-2 py-1.5 text-xs font-medium">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{c.category}</span>
+                        <span className="tabular-nums" dir="ltr">{jod(c.amount)}</span>
+                      </div>
+                    </td>
+                  </tr>
+              {c.lines.map((l) => {
                 running += 1;
                 const editing = draft && edit?.id === l.id;
                 const confirming = confirmId === l.id;
@@ -219,6 +383,7 @@ export function LinesTable({
                           min="0.01"
                           step="0.01"
                           dir="ltr"
+                          aria-label={t("qty")}
                           disabled={busy}
                           value={qtyText}
                           onChange={(e) => setTypedField(l.id, "qty", e.target.value)}
@@ -236,6 +401,7 @@ export function LinesTable({
                           min="0"
                           step="0.001"
                           dir="ltr"
+                          aria-label={t("unitPrice")}
                           disabled={busy}
                           value={priceText}
                           onChange={(e) => setTypedField(l.id, "price", e.target.value)}
@@ -338,7 +504,7 @@ export function LinesTable({
                               onChange={(e) => setEdit({ ...edit, description: e.target.value })}
                             />
                           </div>
-                          <div className="lg:col-span-2">
+                          <div>
                             <label htmlFor={fid(l.id, "section")} className="block text-xs text-slate mb-1">{t("quoteSection")}</label>
                             <input
                               id={fid(l.id, "section")}
@@ -347,6 +513,16 @@ export function LinesTable({
                               placeholder={t("quoteSectionHint")}
                               value={edit.section}
                               onChange={(e) => setEdit({ ...edit, section: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor={fid(l.id, "category")} className="block text-xs text-slate mb-1">{t("quoteCategory")}</label>
+                            <input
+                              id={fid(l.id, "category")}
+                              className="input"
+                              list="line-categories"
+                              value={edit.category}
+                              onChange={(e) => setEdit({ ...edit, category: e.target.value })}
                             />
                           </div>
                           {manual && (
@@ -418,15 +594,42 @@ export function LinesTable({
                   </Fragment>
                 );
               })}
-              <tr className="border-b border-line">
+                </GroupRows>
+              ))}
+              <tr className={Number(g.row?.discount_jod) > 0 ? "" : "border-b border-line"}>
                 <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
-                  {t("quoteSectionTotal")}
+                  {t("quoteAreaTotal")}
                 </td>
                 <td className="px-2 py-2 text-end tabular-nums font-medium whitespace-nowrap" dir="ltr">
-                  {jod(g.subtotal)}
+                  {jod(g.row ? g.row.subtotal_jod : g.subtotal)}
                 </td>
                 {draft && <td className="sticky end-0 bg-paper border-s border-line" />}
               </tr>
+              {g.row && Number(g.row.discount_jod) > 0 && (
+                <>
+                  <tr>
+                    <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
+                      {t("quoteAreaDiscount")}
+                      {g.row.discount_kind === "percent" && (
+                        <span dir="ltr"> ({Number(g.row.discount_value)} %)</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-end tabular-nums font-medium whitespace-nowrap" dir="ltr">
+                      − {jod(g.row.discount_jod)}
+                    </td>
+                    {draft && <td className="sticky end-0 bg-paper border-s border-line" />}
+                  </tr>
+                  <tr className="border-b border-line">
+                    <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
+                      {t("quoteAreaNet")}
+                    </td>
+                    <td className="px-2 py-2 text-end tabular-nums font-semibold whitespace-nowrap" dir="ltr">
+                      {jod(g.row.net_jod)}
+                    </td>
+                    {draft && <td className="sticky end-0 bg-paper border-s border-line" />}
+                  </tr>
+                </>
+              )}
             </GroupRows>
           ))}
         </tbody>

@@ -3,21 +3,20 @@
 import { useEffect, useState } from "react";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
-import type { TKey } from "@/lib/i18n";
-import { costSummary, type PriceDisplay, type QuotationItemRow, type QuotationRow } from "@/lib/quotations";
-import { quotationTotals } from "@/lib/quotationTotals";
-
-const DISPLAYS: PriceDisplay[] = ["lines", "sections", "total"];
+import { costSummary, type QuotationItemRow, type QuotationRow } from "@/lib/quotations";
+import { areaTotals, type QuotationAreaRow } from "@/lib/quotationAreas";
 
 export function TotalsCard({
   quotation,
   lines,
+  areas,
   draft,
   busy,
   onUpdate,
 }: {
   quotation: QuotationRow;
   lines: QuotationItemRow[];
+  areas: QuotationAreaRow[];
   draft: boolean;
   busy: boolean;
   /** One update of the named columns on the quotation. */
@@ -66,11 +65,17 @@ export function TotalsCard({
   // Preview only while typing; otherwise the numbers are the database's.
   const shown =
     draft && dirty
-      ? quotationTotals(
-          lines.map((l) => ({ qty: Number(l.qty), unitPriceJod: Number(l.unit_price_jod) })),
+      ? areaTotals(
+          lines.map((l) => ({ section: l.section, qty: Number(l.qty), unitPriceJod: Number(l.unit_price_jod) })),
+          areas.map((a) => ({
+            name: a.name,
+            discountKind: a.discount_kind,
+            discountValue: Number(a.discount_value),
+          })),
           { discountKind: kind, discountValue: Number(value), taxPct: Number(tax) },
         )
       : {
+          areaDiscount: Number(quotation.area_discount_jod),
           subtotal: Number(quotation.subtotal_jod),
           discount: Number(quotation.discount_jod),
           tax: Number(quotation.tax_jod),
@@ -83,6 +88,18 @@ export function TotalsCard({
   return (
     <div className="card p-5 w-full max-w-sm ms-auto space-y-3">
       <dl className="space-y-2 text-sm">
+        {shown.areaDiscount > 0 && (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate">{t("quoteLinesTotal")}</dt>
+              <dd className="tabular-nums" dir="ltr">{jod(shown.subtotal + shown.areaDiscount)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate">{t("quoteAreaDiscounts")}</dt>
+              <dd className="tabular-nums" dir="ltr">− {jod(shown.areaDiscount)}</dd>
+            </div>
+          </>
+        )}
         <div className="flex justify-between gap-3">
           <dt className="text-slate">{t("quoteSubtotal")}</dt>
           <dd className="tabular-nums" dir="ltr">{jod(shown.subtotal)}</dd>
@@ -178,22 +195,6 @@ export function TotalsCard({
         </div>
         {draft && dirty && <p className="text-xs text-slate text-end">{t("quotePreview")}</p>}
       </dl>
-
-      <div>
-        <label className="block text-sm font-medium mb-1">{t("quotePriceDisplay")}</label>
-        <select
-          className="input"
-          disabled={busy}
-          value={quotation.price_display}
-          onChange={(e) => onUpdate({ price_display: e.target.value })}
-        >
-          {DISPLAYS.map((d) => (
-            <option key={d} value={d}>
-              {t(`quoteDisplay_${d}` as TKey)}
-            </option>
-          ))}
-        </select>
-      </div>
 
       <div className="bg-mist rounded-lg p-3 text-xs space-y-1">
         <p className="font-semibold">{t("quoteInternal")}</p>

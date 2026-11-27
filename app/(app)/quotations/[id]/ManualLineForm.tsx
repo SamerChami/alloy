@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
+import { DEFAULT_CATEGORY } from "@/lib/quotationAreas";
 
 function whole(s: string): number | null {
   if (s.trim() === "") return null;
@@ -14,12 +15,14 @@ function whole(s: string): number | null {
 export function ManualLineForm({
   quotationId,
   sections,
+  categoryNames,
   nextSortOrder,
   onClose,
   onAdded,
 }: {
   quotationId: string;
   sections: string[];
+  categoryNames: string[];
   nextSortOrder: number;
   onClose: () => void;
   onAdded: () => void | Promise<void>;
@@ -28,6 +31,7 @@ export function ManualLineForm({
   const [description, setDescription] = useState("");
   const [code, setCode] = useState("");
   const [section, setSection] = useState("");
+  const [category, setCategory] = useState(DEFAULT_CATEGORY);
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("");
   const [w, setW] = useState("");
@@ -51,6 +55,7 @@ export function ManualLineForm({
       description: description.trim(),
       code: code.trim() || null,
       section: section.trim() || null,
+      category: category.trim() || DEFAULT_CATEGORY,
       qty: q,
       unit_price_jod: p,
       width_mm: whole(w),
@@ -94,6 +99,15 @@ export function ManualLineForm({
               <datalist id="manual-sections">
                 {sections.map((s) => (
                   <option key={s} value={s} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">{t("quoteCategory")}</label>
+              <input className="input" list="manual-categories" value={category} onChange={(e) => setCategory(e.target.value)} />
+              <datalist id="manual-categories">
+                {categoryNames.map((c) => (
+                  <option key={c} value={c} />
                 ))}
               </datalist>
             </div>

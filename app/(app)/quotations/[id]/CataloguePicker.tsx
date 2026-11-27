@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
 import { dimsLabel } from "@/lib/quotations";
+import { DEFAULT_CATEGORY } from "@/lib/quotationAreas";
 
 export type CatalogueItem = {
   id: string;
@@ -37,6 +38,7 @@ export function CataloguePicker({
   catalogue,
   sizes,
   sections,
+  categoryNames,
   onClose,
   onAdded,
 }: {
@@ -44,6 +46,7 @@ export function CataloguePicker({
   catalogue: CatalogueItem[];
   sizes: CatalogueSize[];
   sections: string[];
+  categoryNames: string[];
   onClose: () => void;
   onAdded: () => void | Promise<void>;
 }) {
@@ -54,6 +57,7 @@ export function CataloguePicker({
   const [sizeId, setSizeId] = useState("");
   const [qty, setQty] = useState("1");
   const [section, setSection] = useState("");
+  const [category, setCategory] = useState(DEFAULT_CATEGORY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -77,6 +81,13 @@ export function CataloguePicker({
 
   function choose(p: CatalogueItem) {
     setChosen(p);
+    setCategory(
+      p.item_kind === "product"
+        ? DEFAULT_CATEGORY
+        : categoryNames.includes("Accessories")
+          ? "Accessories"
+          : DEFAULT_CATEGORY,
+    );
     setSizeId("");
     setError(null);
   }
@@ -90,18 +101,31 @@ export function CataloguePicker({
     setError(null);
     const supabase = createClient();
     // The price always comes from the database function, never from here.
-    const { error: err } = await supabase.rpc("quotation_add_product", {
+    const { data: line, error: err } = await supabase.rpc("quotation_add_product", {
       p_quotation_id: quotationId,
       p_product_id: chosen.id,
       p_size_id: sizeId || null,
       p_qty: n,
       p_section: section.trim() || null,
     });
-    setBusy(false);
     if (err) {
+      setBusy(false);
       setError(err.message);
       return;
     }
+    // The function adds the line with the standard category; change it when the user chose another.
+    const wanted = category.trim() || DEFAULT_CATEGORY;
+    const added = line as { id?: string; category?: string } | null;
+    if (added?.id && added.category !== wanted) {
+      const { error: catErr } = await supabase.from("quotation_items").update({ category: wanted }).eq("id", added.id);
+      if (catErr) {
+        setBusy(false);
+        setError(catErr.message);
+        await onAdded();
+        return;
+      }
+    }
+    setBusy(false);
     await onAdded();
     setAdded(true);
     setTimeout(() => setAdded(false), 3000);
@@ -214,6 +238,20 @@ export function CataloguePicker({
                   <datalist id="picker-sections">
                     {sections.map((s) => (
                       <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">{t("quoteCategory")}</label>
+                  <input
+                    className="input"
+                    list="picker-categories"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                  />
+                  <datalist id="picker-categories">
+                    {categoryNames.map((c) => (
+                      <option key={c} value={c} />
                     ))}
                   </datalist>
                 </div>

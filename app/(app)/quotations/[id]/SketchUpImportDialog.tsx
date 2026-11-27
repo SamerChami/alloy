@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
 import { dimsLabel, type QuotationItemRow } from "@/lib/quotations";
+import { areaKey } from "@/lib/quotationAreas";
 import { loadComponentRefs } from "@/lib/catalogImport";
 import { isSupportedSchema, type V3Json } from "@/lib/sketchup/parseV3";
 import {
@@ -89,7 +90,7 @@ export function SketchUpImportDialog({
   }
 
   const trimmed = section.trim();
-  const sectionLines = trimmed === "" ? 0 : lines.filter((l) => l.section === trimmed).length;
+  const sectionLines = trimmed === "" ? 0 : lines.filter((l) => areaKey(l.section) === trimmed).length;
   const canReplace = sectionLines > 0;
   const doReplace = canReplace && replace;
 
@@ -118,9 +119,14 @@ export function SketchUpImportDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4">
-      <div className="card w-full max-w-4xl my-8 shrink-0">
+      <div
+        className="card w-full max-w-4xl my-8 shrink-0"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${uid}-title`}
+      >
         <div className="flex items-center justify-between px-5 py-4 border-b border-line">
-          <h2 className="text-base font-semibold">{t("quoteImportTitle")}</h2>
+          <h2 id={`${uid}-title`} className="text-base font-semibold">{t("quoteImportTitle")}</h2>
           <button className="btn-ghost p-1.5" onClick={onClose} disabled={busy} aria-label={t("cancel")}>
             <X size={18} />
           </button>
