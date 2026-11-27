@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Plus, Pencil, ExternalLink, FileUp, Box } from "lucide-react";
+import { Search, Plus, Pencil, ExternalLink, FileUp, Box, LayoutPanelTop } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
 import { useLang } from "@/components/lang-provider";
 import { PageTitle } from "@/components/ui/blocks";
@@ -54,11 +54,31 @@ function ProductRow({
     if (err) { setError(err.message); return; }
     router.refresh();
   }
+  const takesTop = isOffice && !!(p as Product).takes_countertop;
+
+  async function handleToggleTop() {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await createClient()
+      .from("products")
+      .update({ takes_countertop: !takesTop })
+      .eq("id", p.id);
+    setBusy(false);
+    if (err) { setError(err.message); return; }
+    router.refresh();
+  }
   const d = dims(p);
   return (
     <tr className="border-b border-line last:border-0 hover:bg-mist/50 transition-colors">
       <td className="px-4 py-3">
-        <div className="font-medium">{p.name_en}</div>
+        <div className="font-medium">
+          {p.name_en}
+          {isOffice && (p as Product).takes_countertop && (
+            <span className="ms-2 bg-brass/10 text-brass text-xs px-1.5 py-0.5 rounded font-medium whitespace-nowrap">
+              {t("takesCountertopTag")}
+            </span>
+          )}
+        </div>
         {p.name_ar && (
           <div className="text-slate text-xs" dir="rtl">
             {p.name_ar}
@@ -98,6 +118,16 @@ function ProductRow({
       {isOffice && (
         <td className="px-4 py-3">
           <div className="flex items-center gap-1">
+          <button
+            className={`btn-ghost p-2 ${takesTop ? "text-brass" : "text-slate"}`}
+            aria-pressed={takesTop}
+            aria-label={t("takesCountertop")}
+            title={t("takesCountertop")}
+            disabled={busy}
+            onClick={handleToggleTop}
+          >
+            <LayoutPanelTop size={15} />
+          </button>
           <button
             className="btn-ghost p-2"
             onClick={() => onEdit(p)}

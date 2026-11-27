@@ -3,6 +3,13 @@ import { createClient } from "@/lib/supabase-server";
 import { ComponentsShell } from "./ComponentsShell";
 import type { Component } from "./types";
 import type { BandingType } from "../products/bom_types";
+import {
+  COUNTERTOP_MATERIAL_COLUMNS,
+  COUNTERTOP_SETTINGS_COLUMNS,
+  type CountertopMaterialRow,
+  type CountertopSettings,
+} from "@/lib/countertops";
+import type { SupplierOption } from "./CountertopMaterialsCard";
 
 const OFFICE_ROLES = [
   "admin",
@@ -34,11 +41,17 @@ export default async function ComponentsPage({
 
   if (!OFFICE_ROLES.includes(profile?.role ?? "")) redirect("/dashboard");
 
-  const [{ data: components }, { data: bandingTypes }] = await Promise.all([
+  const [
+    { data: components },
+    { data: bandingTypes },
+    { data: ctMaterials },
+    { data: ctSettings },
+    { data: suppliers },
+  ] = await Promise.all([
     supabase
     .from("products")
     .select(
-      "id, sku, code, name_en, name_ar, subcategory, unit, unit_price_jod, cost_jod, track_stock, stock_qty, reorder_level, width_mm, height_mm, depth_mm, description, drive_url, is_active"
+      "id, sku, code, name_en, name_ar, subcategory, unit, unit_price_jod, cost_jod, track_stock, stock_qty, reorder_level, width_mm, height_mm, depth_mm, description, drive_url, is_active, takes_countertop"
     )
     .eq("item_kind", "component")
     .eq("is_active", !showInactive)
@@ -48,6 +61,12 @@ export default async function ComponentsPage({
       .from("banding_types")
       .select("id, name, price_per_m_jod, is_active")
       .order("name"),
+    supabase
+      .from("countertop_materials")
+      .select(COUNTERTOP_MATERIAL_COLUMNS)
+      .order("name_en"),
+    supabase.from("pricing_settings").select(COUNTERTOP_SETTINGS_COLUMNS).single(),
+    supabase.from("suppliers").select("id, name").order("name"),
   ]);
 
   return (
@@ -56,6 +75,16 @@ export default async function ComponentsPage({
       isOffice={true}
       showInactive={showInactive}
       bandingTypes={(bandingTypes ?? []) as BandingType[]}
+      countertopMaterials={(ctMaterials ?? []) as unknown as CountertopMaterialRow[]}
+      countertopSettings={
+        (ctSettings as unknown as CountertopSettings | null) ?? {
+          countertop_overhang_mm: 50,
+          countertop_depth_mm: 600,
+          countertop_cladding_height_mm: 600,
+          countertop_upstand_height_mm: 100,
+        }
+      }
+      suppliers={(suppliers ?? []) as SupplierOption[]}
     />
   );
 }

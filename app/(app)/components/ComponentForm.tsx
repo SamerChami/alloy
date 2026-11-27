@@ -30,6 +30,7 @@ type FormState = {
   description: string;
   drive_url: string;
   is_active: boolean;
+  takes_countertop: boolean;
   sheet_length_mm: string;
   sheet_width_mm: string;
   sheet_price_jod: string;
@@ -54,6 +55,7 @@ function fromComponent(c: Component | null): FormState {
     description: c?.description ?? "",
     drive_url: c?.drive_url ?? "",
     is_active: c?.is_active ?? true,
+    takes_countertop: c?.takes_countertop ?? false,
     sheet_length_mm: c?.sheet_length_mm != null ? String(c.sheet_length_mm) : "",
     sheet_width_mm: c?.sheet_width_mm != null ? String(c.sheet_width_mm) : "",
     sheet_price_jod: c?.sheet_price_jod != null ? String(c.sheet_price_jod) : "",
@@ -120,6 +122,7 @@ export function ComponentForm({
       description: form.description.trim() || null,
       drive_url: form.drive_url.trim() || null,
       is_active: form.is_active,
+      takes_countertop: form.takes_countertop,
       sheet_length_mm: isMaterial && form.sheet_length_mm !== "" ? parseFloat(form.sheet_length_mm) : null,
       sheet_width_mm: isMaterial && form.sheet_width_mm !== "" ? parseFloat(form.sheet_width_mm) : null,
       sheet_price_jod: isMaterial && form.sheet_price_jod !== "" ? parseFloat(form.sheet_price_jod) : null,
@@ -350,6 +353,15 @@ export function ComponentForm({
               <input className="input" type="number" min="0" step="0.01" dir="ltr" placeholder="H" value={form.height_mm} onChange={set("height_mm")} />
               <input className="input" type="number" min="0" step="0.01" dir="ltr" placeholder="D" value={form.depth_mm} onChange={set("depth_mm")} />
             </div>
+            <label className="flex items-center gap-3 cursor-pointer select-none mt-3">
+              <input
+                type="checkbox" className="w-4 h-4 accent-brass"
+                checked={form.takes_countertop}
+                onChange={(e) => setForm((prev) => ({ ...prev, takes_countertop: e.target.checked }))}
+              />
+              <span className="text-sm font-medium">{t("takesCountertop")}</span>
+            </label>
+            <p className="text-xs text-slate mt-1">{t("takesCountertopHelp")}</p>
           </div>
 
           {/* Description */}

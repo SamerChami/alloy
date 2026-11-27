@@ -44,6 +44,7 @@ type FormState = {
   description: string;
   drive_url: string;
   is_active: boolean;
+  takes_countertop: boolean;
   labor_jod: string;
   margin_pct: string;
   price_overridden: boolean;
@@ -67,6 +68,7 @@ function fromProduct(p: Product | null): FormState {
     description: p?.description ?? "",
     drive_url: p?.drive_url ?? "",
     is_active: p?.is_active ?? true,
+    takes_countertop: p?.takes_countertop ?? false,
     labor_jod: p?.labor_jod != null ? String(p.labor_jod) : "0",
     margin_pct: p?.margin_pct != null ? String(p.margin_pct) : "0",
     price_overridden: p?.price_overridden ?? false,
@@ -303,6 +305,7 @@ export function ProductForm({
       description: form.description.trim() || null,
       drive_url: form.drive_url.trim() || null,
       is_active: form.is_active,
+      takes_countertop: form.takes_countertop,
       labor_jod: parseFloat(form.labor_jod) || 0,
       margin_pct: parseFloat(form.margin_pct) || 0,
       price_overridden: form.price_overridden,
@@ -636,6 +639,15 @@ export function ProductForm({
               <input className="input" type="number" min="0" step="0.01" dir="ltr" placeholder="H" value={form.height_mm} onChange={set("height_mm")} />
               <input className="input" type="number" min="0" step="0.01" dir="ltr" placeholder="D" value={form.depth_mm} onChange={set("depth_mm")} />
             </div>
+            <label className="flex items-center gap-2 cursor-pointer select-none mt-3">
+              <input
+                type="checkbox" className="w-4 h-4 accent-brass"
+                checked={form.takes_countertop}
+                onChange={(e) => setForm((p) => ({ ...p, takes_countertop: e.target.checked }))}
+              />
+              <span className="text-sm font-medium">{t("takesCountertop")}</span>
+            </label>
+            <p className="text-xs text-slate mt-1">{t("takesCountertopHelp")}</p>
           </div>
 
           <div>

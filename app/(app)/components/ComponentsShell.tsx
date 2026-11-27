@@ -13,6 +13,8 @@ import { ComponentForm } from "./ComponentForm";
 import { BandingTypesCard } from "./BandingTypesCard";
 import type { Component } from "./types";
 import type { BandingType } from "../products/bom_types";
+import { CountertopMaterialsCard, type SupplierOption } from "./CountertopMaterialsCard";
+import type { CountertopMaterialRow, CountertopSettings } from "@/lib/countertops";
 
 const OTHER: SubcategoryConfig = { value: "Other", en: "Other", ar: "أخرى" };
 const ALL_GROUPS = [...componentSubcategories, OTHER];
@@ -49,7 +51,14 @@ function ComponentRow({
   return (
     <tr className="border-b border-line last:border-0 hover:bg-mist/50 transition-colors">
       <td className="px-4 py-3">
-        <div className="font-medium">{c.name_en}</div>
+        <div className="font-medium">
+          {c.name_en}
+          {isOffice && c.takes_countertop && (
+            <span className="ms-2 bg-brass/10 text-brass text-xs px-1.5 py-0.5 rounded font-medium whitespace-nowrap">
+              {t("takesCountertopTag")}
+            </span>
+          )}
+        </div>
         {c.name_ar && (
           <div className="text-slate text-xs" dir="rtl">
             {c.name_ar}
@@ -170,11 +179,17 @@ export function ComponentsShell({
   isOffice,
   showInactive,
   bandingTypes,
+  countertopMaterials,
+  countertopSettings,
+  suppliers,
 }: {
   initialComponents: Component[];
   isOffice: boolean;
   showInactive: boolean;
   bandingTypes: BandingType[];
+  countertopMaterials: CountertopMaterialRow[];
+  countertopSettings: CountertopSettings;
+  suppliers: SupplierOption[];
 }) {
   const { t, lang } = useLang();
   const router = useRouter();
@@ -235,6 +250,13 @@ export function ComponentsShell({
       <PageTitle titleKey="components" />
 
       {isOffice && <BandingTypesCard bandingTypes={bandingTypes} />}
+      {isOffice && (
+        <CountertopMaterialsCard
+          materials={countertopMaterials}
+          settings={countertopSettings}
+          suppliers={suppliers}
+        />
+      )}
 
       {/* Toolbar */}
       <div className="flex items-center gap-3 mb-4 flex-wrap">
