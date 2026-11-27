@@ -301,7 +301,7 @@ export function LinesTable({
                           />
                         </div>
                         <div>
-                          <label htmlFor={fid(g.area, "akind")} className="block text-xs text-slate mb-1">{t("quoteDiscount")}</label>
+                          <label htmlFor={fid(g.area, "akind")} className="block text-xs text-slate mb-1">{t("quoteDiscountType")}</label>
                           <select
                             id={fid(g.area, "akind")}
                             className="input"

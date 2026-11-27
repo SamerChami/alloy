@@ -7,13 +7,13 @@
  *
  * EVERY FIGURE COMES FROM THE DATABASE (quotations, quotation_areas,
  * quotation_area_categories and, for one area printed alone, the function
- * quotation_area_totals). Nothing is recomputed here beyond adding two stored
- * discounts together for display.
+ * quotation_area_totals). Nothing is recomputed here.
  *
  * Two papers:
  *   - combined: every area, then the quotation's own subtotal / discount / tax / total
- *   - one area: that area alone, same quotation number; the discount shown is
- *     the area's own discount plus its share of the discount on the whole
+ *   - one area: that area alone, same quotation number; two discount lines:
+ *     the area's own discount, and its share of the discount on the whole
+ *     quotation (the "project discount")
  */
 import type { QuotationAreaCategoryRow, QuotationAreaRow } from "./quotationAreas";
 
@@ -68,9 +68,25 @@ export type PaperArea = {
 };
 
 export type PaperTotals = {
+  /**
+   * Combined paper: the quotation's subtotal (after the area discounts, which
+   * are shown inside each area). One area alone: that area's lines, before
+   * any discount.
+   */
   subtotal: number;
+  /**
+   * One area alone: the area's own discount (0 when none). Always 0 on the
+   * combined paper, where each area shows its own discount in the table.
+   */
+  areaDiscount: number;
+  /** Set when the area discount was typed as a percent. */
+  areaDiscountPercent: number | null;
+  /**
+   * The project discount (the discount on the whole quotation): all of it on
+   * the combined paper, this area's share on a single-area paper.
+   */
   discount: number;
-  /** Set when the discount shown is one percent discount (not a mix, not an amount). */
+  /** Set when the project discount was typed as a percent. */
   discountPercent: number | null;
   taxPct: number;
   tax: number;
@@ -160,6 +176,8 @@ export function buildPaper(
       areas: printable.map((a) => buildArea(a, categoryRows)),
       totals: {
         subtotal: n(q.subtotal_jod),
+        areaDiscount: 0,
+        areaDiscountPercent: null,
         discount: n(q.discount_jod),
         discountPercent: headerPercent,
         taxPct: n(q.tax_pct),
@@ -175,16 +193,15 @@ export function buildPaper(
   const built = buildArea(row, categoryRows);
   const own = n(t.area_discount_jod);
   const share = n(t.share_discount_jod);
-  let percent: number | null = null;
-  if (own > 0 && share === 0) percent = built.discountPercent;
-  else if (own === 0 && share > 0) percent = headerPercent;
   return {
     single: true,
     areas: [built],
     totals: {
       subtotal: n(t.subtotal_jod),
-      discount: r3(own + share),
-      discountPercent: percent,
+      areaDiscount: own,
+      areaDiscountPercent: own > 0 ? built.discountPercent : null,
+      discount: share,
+      discountPercent: share > 0 ? headerPercent : null,
       taxPct: n(q.tax_pct),
       tax: n(t.tax_jod),
       total: n(t.total_jod),

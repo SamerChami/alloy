@@ -161,6 +161,7 @@ export function TotalsCard({
           </dd>
         </div>
         )}
+        {draft && <p className="text-xs text-slate">{t("quoteProjectDiscountHelp")}</p>}
         {(draft || shown.discount !== 0) && (
           <div className="flex justify-between gap-3">
             <dt className="text-slate">

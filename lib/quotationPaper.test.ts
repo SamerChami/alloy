@@ -81,7 +81,16 @@ describe("the combined paper", () => {
   it("area figures and the quotation's own totals, untouched", () => {
     expect(p.areas[1]).toMatchObject({ subtotal: 159, discount: 15.9, discountPercent: 10, net: 143.1, nameAr: "المطبخ" });
     expect(p.areas[2]).toMatchObject({ subtotal: 1333.666, discount: 50, discountPercent: null, net: 1283.666, nameAr: "Bedroom" });
-    expect(p.totals).toEqual({ subtotal: 1448.516, discount: 100, discountPercent: null, taxPct: 16, tax: 215.763, total: 1564.279 });
+    expect(p.totals).toEqual({
+      subtotal: 1448.516,
+      areaDiscount: 0,
+      areaDiscountPercent: null,
+      discount: 100,
+      discountPercent: null,
+      taxPct: 16,
+      tax: 215.763,
+      total: 1564.279,
+    });
   });
   it("Arabic falls back to English", () => {
     expect(p.areas[1].rows[0]).toMatchObject({ categoryAr: "الخزائن", includesEn: "Cabinets text", includesAr: "Cabinets text" });
@@ -94,12 +103,22 @@ describe("the combined paper", () => {
 });
 
 describe("one area printed alone", () => {
-  it("Kitchen: own discount plus its share; subtotal - discount + tax = total", () => {
+  it("Kitchen: its own discount and its share of the project discount, on two lines", () => {
     const p = buildPaper(q, areas, cats, totals, "Kitchen")!;
     expect(p.single).toBe(true);
     expect(p.areas).toHaveLength(1);
-    expect(p.totals).toEqual({ subtotal: 159, discount: 25.779, discountPercent: null, taxPct: 16, tax: 21.315, total: 154.536 });
-    expect(Math.round((p.totals.subtotal - p.totals.discount + p.totals.tax) * 1000) / 1000).toBe(p.totals.total);
+    expect(p.totals).toEqual({
+      subtotal: 159,
+      areaDiscount: 15.9,
+      areaDiscountPercent: 10,
+      discount: 9.879,
+      discountPercent: null,
+      taxPct: 16,
+      tax: 21.315,
+      total: 154.536,
+    });
+    const t = p.totals;
+    expect(Math.round((t.subtotal - t.areaDiscount - t.discount + t.tax) * 1000) / 1000).toBe(t.total);
   });
   it("the three areas add up to the quotation", () => {
     const parts = ["", "Kitchen", "Bedroom"].map((a) => buildPaper(q, areas, cats, totals, a)!.totals);
@@ -107,14 +126,23 @@ describe("one area printed alone", () => {
     expect(sum("tax")).toBe(q.tax_jod);
     expect(sum("total")).toBe(q.total_jod);
   });
-  it("names the percent only when the discount is one percent discount", () => {
+  it("each discount line names its own percent", () => {
     const noHeader = { ...q, discount_value: 0, discount_jod: 0 };
     const t0 = totals.map((t) => ({ ...t, share_discount_jod: 0 }));
-    expect(buildPaper(noHeader, areas, cats, t0, "Kitchen")!.totals).toMatchObject({ discount: 15.9, discountPercent: 10 });
-    expect(buildPaper(noHeader, areas, cats, t0, "Bedroom")!.totals).toMatchObject({ discount: 50, discountPercent: null });
+    expect(buildPaper(noHeader, areas, cats, t0, "Kitchen")!.totals).toMatchObject({
+      areaDiscount: 15.9,
+      areaDiscountPercent: 10,
+      discount: 0,
+      discountPercent: null,
+    });
+    expect(buildPaper(noHeader, areas, cats, t0, "Bedroom")!.totals).toMatchObject({ areaDiscount: 50, areaDiscountPercent: null });
     const pct = { ...q, discount_kind: "percent" as const, discount_value: 7, discount_jod: 101.396 };
-    expect(buildPaper(pct, areas, cats, totals, "")!.totals.discountPercent).toBe(7);
-    expect(buildPaper(pct, areas, cats, totals, "Kitchen")!.totals.discountPercent).toBeNull();
+    expect(buildPaper(pct, areas, cats, totals, "")!.totals).toMatchObject({ areaDiscount: 0, discount: 1.502, discountPercent: 7 });
+    expect(buildPaper(pct, areas, cats, totals, "Kitchen")!.totals).toMatchObject({
+      areaDiscountPercent: 10,
+      discount: 9.879,
+      discountPercent: 7,
+    });
   });
   it("nothing to print", () => {
     expect(buildPaper(q, areas, cats, totals, "Empty")).toBeNull();

@@ -301,6 +301,16 @@ export function QuotationPaper({
       {/* 4. Totals */}
       <section className="paper-block mt-5 ms-auto w-[380px] space-y-1.5">
         <TotalsLine both={both} mode={mode} label={tx("paperSubtotal", "en")} labelAr={tx("paperSubtotal", "ar")} value={amount(paper.totals.subtotal)} />
+        {paper.totals.areaDiscount > 0 && (
+          <TotalsLine
+            both={both}
+            mode={mode}
+            label={tx("paperAreaDiscount", "en")}
+            labelAr={tx("paperAreaDiscount", "ar")}
+            extra={percentText(paper.totals.areaDiscountPercent)}
+            value={amount(paper.totals.areaDiscount, true)}
+          />
+        )}
         {paper.totals.discount > 0 && (
           <TotalsLine
             both={both}
