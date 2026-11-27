@@ -81,10 +81,10 @@ export function QuotationPaper({
   const single = paper.single;
   const rowPad = both ? "py-1" : "py-2";
   const percentText = (p: number | null) => (p === null ? null : (
-      <span dir="ltr" className="[unicode-bidi:isolate]">
+      <>
         {" "}
-        ({p} %)
-      </span>
+        <span dir="ltr" className="[unicode-bidi:isolate]">({p}%)</span>
+      </>
     ));
   const amount = (v: number, minus = false) => (
     <span dir="ltr" className="tabular-nums">
@@ -315,10 +315,10 @@ export function QuotationPaper({
           label={tx("paperTax", "en")}
           labelAr={tx("paperTax", "ar")}
           extra={
-            <span dir="ltr" className="[unicode-bidi:isolate]">
+            <>
               {" "}
-              {paper.totals.taxPct} %
-            </span>
+              <span dir="ltr" className="[unicode-bidi:isolate]">{paper.totals.taxPct}%</span>
+            </>
           }
           value={amount(paper.totals.tax)}
         />

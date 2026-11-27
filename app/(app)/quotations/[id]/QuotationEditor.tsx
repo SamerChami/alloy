@@ -297,7 +297,6 @@ export function QuotationEditor({
             )}
             <Link
               href={"/quotations/" + quotation.id + "/print"}
-              target="_blank"
               className={`btn-ghost flex items-center gap-2 text-sm ${lines.length === 0 ? "opacity-50 pointer-events-none" : ""}`}
               aria-disabled={lines.length === 0}
               tabIndex={lines.length === 0 ? -1 : undefined}
