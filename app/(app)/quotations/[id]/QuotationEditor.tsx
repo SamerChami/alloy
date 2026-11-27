@@ -55,6 +55,8 @@ export type NewCountertopPart = {
   length_mm: number | null;
   width_mm: number | null;
   qty?: number;
+  label_en?: string;
+  label_ar?: string;
   sort_order: number;
 };
 export type FamilyMember = { id: string; code: string; status: QuoteStatus; revision: number };

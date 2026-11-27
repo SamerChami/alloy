@@ -233,7 +233,6 @@ export function LinesTable({
             <th className={th}>#</th>
             <th className={th}>{t("code")}</th>
             <th className={th}>{t("quoteDescription")}</th>
-            <th className={th}>{t("quoteSizeShort")}</th>
             <th className={th}>{t("qty")}</th>
             <th className={th}>{t("unitPrice")}</th>
             <th className={`${th} text-end`}>{t("quoteLineTotal")}</th>
@@ -248,7 +247,7 @@ export function LinesTable({
           {groups.map((g) => (
             <GroupRows key={g.area || "__none"}>
               <tr className="bg-mist/60">
-                <td colSpan={draft ? 8 : 7} className="px-2 py-2 text-xs font-semibold text-slate uppercase tracking-wider">
+                <td colSpan={draft ? 7 : 6} className="px-2 py-2 text-xs font-semibold text-slate uppercase tracking-wider">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-baseline gap-2">
                       {!g.area ? (
@@ -285,7 +284,7 @@ export function LinesTable({
               </tr>
               {draft && areaEdit?.area === g.area && (
                 <tr className="border-b border-line">
-                  <td colSpan={8} className="bg-mist/60 px-3 py-3">
+                  <td colSpan={7} className="bg-mist/60 px-3 py-3">
                     <div className="sticky start-0 w-[calc(100cqw-1.5rem)] max-w-full">
                       <div
                         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
@@ -365,7 +364,7 @@ export function LinesTable({
               {g.categories.map((c) => (
                 <GroupRows key={c.category}>
                   <tr className="bg-mist/30">
-                    <td colSpan={draft ? 8 : 7} className="ps-6 pe-2 py-1.5 text-xs font-medium">
+                    <td colSpan={draft ? 7 : 6} className="ps-6 pe-2 py-1.5 text-xs font-medium">
                       <div className="flex items-center justify-between gap-2">
                         <span>{lang === "ar" && c.row?.category_ar ? c.row.category_ar : c.category}</span>
                         <span className="tabular-nums" dir="ltr">{jod(c.amount)}</span>
@@ -389,6 +388,11 @@ export function LinesTable({
                     <td className="px-2 py-2 text-slate tabular-nums" dir="ltr">{running}</td>
                     <td className="px-2 py-2 whitespace-nowrap">
                       <div dir="ltr">{l.code ?? ""}</div>
+                      {dimsLabel(l.width_mm, l.height_mm, l.depth_mm) !== "" && (
+                        <div className="text-xs text-slate" dir="ltr">
+                          {dimsLabel(l.width_mm, l.height_mm, l.depth_mm)}
+                        </div>
+                      )}
                       {l.price_source === "parts" && <div className="text-xs text-slate">{t("quoteFromParts")}</div>}
                       {!draft && !isTop && l.has_countertop && (
                         <div className="text-xs text-slate">{t("takesCountertopTag")}</div>
@@ -447,9 +451,6 @@ export function LinesTable({
                           {l.notes}
                         </div>
                       )}
-                    </td>
-                    <td className="px-2 py-2 text-slate whitespace-nowrap" dir="ltr">
-                      {dimsLabel(l.width_mm, l.height_mm, l.depth_mm)}
                     </td>
                     <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
                       {isTop ? (
@@ -576,7 +577,7 @@ export function LinesTable({
                   </tr>
                   {editing && edit && (
                     <tr className="border-b border-line">
-                      <td colSpan={8} className="bg-mist/60 px-3 py-3">
+                      <td colSpan={7} className="bg-mist/60 px-3 py-3">
                         <div className="sticky start-0 w-[calc(100cqw-1.5rem)] max-w-full">
                         <div
                           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
@@ -710,7 +711,7 @@ export function LinesTable({
                 </GroupRows>
               ))}
               <tr className={Number(g.row?.discount_jod) > 0 ? "" : "border-b border-line"}>
-                <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
+                <td colSpan={5} className="px-2 py-2 text-end text-xs text-slate">
                   {t("quoteAreaTotal")}
                 </td>
                 <td className="px-2 py-2 text-end tabular-nums font-medium whitespace-nowrap" dir="ltr">
@@ -721,7 +722,7 @@ export function LinesTable({
               {g.row && Number(g.row.discount_jod) > 0 && (
                 <>
                   <tr>
-                    <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
+                    <td colSpan={5} className="px-2 py-2 text-end text-xs text-slate">
                       {t("quoteAreaDiscount")}
                       {g.row.discount_kind === "percent" && (
                         <>
@@ -736,7 +737,7 @@ export function LinesTable({
                     {draft && <td className="sticky end-0 bg-paper border-s border-line" />}
                   </tr>
                   <tr className="border-b border-line">
-                    <td colSpan={6} className="px-2 py-2 text-end text-xs text-slate">
+                    <td colSpan={5} className="px-2 py-2 text-end text-xs text-slate">
                       {t("quoteAreaNet")}
                     </td>
                     <td className="px-2 py-2 text-end tabular-nums font-semibold whitespace-nowrap" dir="ltr">

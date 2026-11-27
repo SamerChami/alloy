@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { useLang } from "@/components/lang-provider";
-import type { TKey } from "@/lib/i18n";
+import { dict, type TKey } from "@/lib/i18n";
 import { jod } from "@/lib/utils";
 import {
   COUNTERTOP_TYPED_KINDS,
@@ -32,6 +32,7 @@ function NumberField({
   disabled,
   className = "w-28",
   onSave,
+  onInvalid,
 }: {
   label: string;
   value: number | null;
@@ -43,6 +44,8 @@ function NumberField({
   disabled: boolean;
   className?: string;
   onSave: (n: number | null) => void;
+  /** Called when the typed number is refused (not a number, or outside min/max). */
+  onInvalid?: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState<string | null>(null);
@@ -57,7 +60,11 @@ function NumberField({
       return;
     }
     const n = Number(raw);
-    if (!Number.isFinite(n) || n < min || (max != null && n > max) || n === Number(value)) return;
+    if (!Number.isFinite(n) || n < min || (max != null && n > max)) {
+      onInvalid?.();
+      return;
+    }
+    if (n === Number(value)) return;
     onSave(n);
   }
 
@@ -290,9 +297,19 @@ function prefill(kind: CountertopPartKind, ct: CountertopWithParts, settings: Co
   const run = Number(ct.run_mm);
   switch (kind) {
     case "upstand":
-      return { length_mm: null, width_mm: Number(settings?.countertop_upstand_height_mm ?? 60) };
+      return {
+        length_mm: null,
+        width_mm: Number(settings?.countertop_upstand_height_mm ?? 60),
+        label_en: dict.en.wallFinishExtraLabel_upstand,
+        label_ar: dict.ar.wallFinishExtraLabel_upstand,
+      };
     case "cladding":
-      return { length_mm: null, width_mm: Number(settings?.countertop_cladding_height_mm ?? 570) };
+      return {
+        length_mm: null,
+        width_mm: Number(settings?.countertop_cladding_height_mm ?? 570),
+        label_en: dict.en.wallFinishExtraLabel_cladding,
+        label_ar: dict.ar.wallFinishExtraLabel_cladding,
+      };
     case "waterfall":
       return { length_mm: null, width_mm: Number(ct.depth_mm), qty: 1 };
     case "plinth":
@@ -339,6 +356,7 @@ function CountertopBlock({
   const [newKind, setNewKind] = useState<CountertopPartKind | "">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmPart, setConfirmPart] = useState<string | null>(null);
+  const [heightError, setHeightError] = useState(false);
 
   const parts = [...ct.parts].sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const anyMarked = cabinets.some((l) => l.wall_finish !== "none");
@@ -463,7 +481,11 @@ function CountertopBlock({
                   step="1"
                   className="w-24"
                   disabled={busy}
-                  onSave={(n) => onUpdate(ct.id, { [key]: n })}
+                  onSave={(n) => {
+                    setHeightError(false);
+                    onUpdate(ct.id, { [key]: n });
+                  }}
+                  onInvalid={() => setHeightError(true)}
                 />
               ) : (
                 <p id={`${uid}-${k}`} className="text-sm font-medium tabular-nums" dir="ltr">
@@ -488,6 +510,12 @@ function CountertopBlock({
           )}
         </div>
       </div>
+
+      {heightError && (
+        <p role="alert" className="text-rust text-sm">
+          {t("countertopHeightRange")}
+        </p>
+      )}
 
       {draft && newMaterial && (
         <div className="p-3 rounded-xl border border-rust/30 bg-rust/5 flex flex-wrap items-center gap-3">
