@@ -79,7 +79,13 @@ export function QuotationPaper({
     );
 
   const single = paper.single;
-  const percentText = (p: number | null) => (p === null ? null : <span dir="ltr"> ({p} %)</span>);
+  const rowPad = both ? "py-1" : "py-2";
+  const percentText = (p: number | null) => (p === null ? null : (
+      <span dir="ltr" className="[unicode-bidi:isolate]">
+        {" "}
+        ({p} %)
+      </span>
+    ));
   const amount = (v: number, minus = false) => (
     <span dir="ltr" className="tabular-nums">
       {minus ? "− " : ""}
@@ -122,7 +128,7 @@ export function QuotationPaper({
   return (
     <div
       dir={mode === "ar" ? "rtl" : "ltr"}
-      className={`paper-sheet mx-auto bg-paper shadow-lg w-[210mm] min-h-[270mm] flex flex-col text-graphite ${
+      className={`paper-sheet mx-auto bg-paper shadow-lg w-[210mm] min-h-[272mm] flex flex-col text-graphite ${
         mode === "ar" ? "text-[13px]" : "text-[12px]"
       }`}
     >
@@ -200,41 +206,58 @@ export function QuotationPaper({
         <colgroup>
           <col style={{ width: "150px" }} />
           <col />
-          <col style={{ width: "96px" }} />
+          <col style={{ width: "110px" }} />
         </colgroup>
         <thead>
           <tr className="border-b-[1.5px] border-graphite text-start">
             <th className="py-1.5 pe-2 text-start font-semibold">{bi("paperItem")}</th>
             <th className="py-1.5 pe-2 text-start font-semibold">{bi("paperIncludes")}</th>
-            <th className="py-1.5 text-end font-semibold">{bi("paperAmount")}</th>
+            <th className="py-1.5 text-end font-semibold whitespace-nowrap">
+              {both ? (
+                <>
+                  <div>{tx("paperAmount", "en")}</div>
+                  <div dir="rtl">{tx("paperAmount", "ar")}</div>
+                </>
+              ) : (
+                tx("paperAmount", mode as L)
+              )}
+            </th>
           </tr>
         </thead>
         {paper.areas.map((a) => (
           <tbody key={a.name || "__general"} className="paper-block">
             <tr className="bg-[#f3f0e9] border-b-[1.5px] border-gold">
               <td colSpan={3} className="px-2 py-1.5 text-[13px] font-bold">
-                {split(areaName(a, "en"), areaName(a, "ar"))}
+                {both && areaName(a, "en") === areaName(a, "ar")
+                  ? areaName(a, "en")
+                  : split(areaName(a, "en"), areaName(a, "ar"))}
               </td>
             </tr>
             {a.rows.map((r) => (
               <tr key={r.category} className="border-b border-[#dcd9d2] align-top">
-                <td className="py-2 pe-2 font-semibold">
-                  <div>{mode === "ar" ? r.categoryAr : r.category}</div>
-                  {both && r.categoryAr !== r.category && <div dir="rtl">{r.categoryAr}</div>}
-                </td>
-                <td className="py-2 pe-2 whitespace-pre-wrap">
-                  {mode === "ar" ? (
-                    <div>{r.includesAr}</div>
-                  ) : (
-                    <div>{r.includesEn}</div>
-                  )}
-                  {both && r.includesAr && r.includesAr !== r.includesEn && (
-                    <div dir="rtl" className="mt-1 text-[#6b6a6c]">
-                      {r.includesAr}
+                <td className={`${rowPad} pe-2 font-semibold`}>
+                  {both && r.categoryAr !== r.category ? (
+                    <div className="flex justify-between gap-2">
+                      <span>{r.category}</span>
+                      <span dir="rtl">{r.categoryAr}</span>
                     </div>
+                  ) : (
+                    <div>{mode === "ar" ? r.categoryAr : r.category}</div>
                   )}
                 </td>
-                <td className="py-2 text-end">{amount(r.amount)}</td>
+                <td className={`${rowPad} pe-2 whitespace-pre-wrap`}>
+                  {both && r.includesAr && r.includesAr !== r.includesEn ? (
+                    <div className="flex justify-between gap-3">
+                      <span className="basis-1/2">{r.includesEn}</span>
+                      <span dir="rtl" className="basis-1/2">
+                        {r.includesAr}
+                      </span>
+                    </div>
+                  ) : (
+                    <div>{mode === "ar" ? r.includesAr : r.includesEn}</div>
+                  )}
+                </td>
+                <td className={`${rowPad} text-end`}>{amount(r.amount)}</td>
               </tr>
             ))}
             {!single && (
@@ -274,7 +297,7 @@ export function QuotationPaper({
       </table>
 
       {/* 4. Totals */}
-      <section className="paper-block mt-5 ms-auto w-[330px] space-y-1.5">
+      <section className="paper-block mt-5 ms-auto w-[380px] space-y-1.5">
         <TotalsLine both={both} mode={mode} label={tx("paperSubtotal", "en")} labelAr={tx("paperSubtotal", "ar")} value={amount(paper.totals.subtotal)} />
         {paper.totals.discount > 0 && (
           <TotalsLine
@@ -291,7 +314,12 @@ export function QuotationPaper({
           mode={mode}
           label={tx("paperTax", "en")}
           labelAr={tx("paperTax", "ar")}
-          extra={<span dir="ltr"> {paper.totals.taxPct} %</span>}
+          extra={
+            <span dir="ltr" className="[unicode-bidi:isolate]">
+              {" "}
+              {paper.totals.taxPct} %
+            </span>
+          }
           value={amount(paper.totals.tax)}
         />
         <div className="border-t-2 border-gold pt-1.5">
@@ -306,69 +334,70 @@ export function QuotationPaper({
         </div>
       </section>
 
-      {/* 5. Terms */}
-      <section className="paper-block mt-6 border-t border-[#dcd9d2] pt-3">
-        <div className={`grid gap-6 ${both ? "grid-cols-2" : "grid-cols-1"}`}>
-          {langs.map((l) => (
-            <div key={l} dir={l === "ar" ? "rtl" : "ltr"}>
-              <div className="mb-1 font-semibold">{tx("paperTerms", l)}</div>
-              <ol className="space-y-0.5">
-                {terms(l).map((text, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="shrink-0">{l === "ar" ? `${arabicNumber(i + 1)}.` : `${i + 1}.`}</span>
-                    <span>{text}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Signatures */}
-      <section className="paper-block mt-10 grid grid-cols-2 gap-16">
-        {(["paperForCompany", "paperClientAcceptance"] as const).map((key) => (
-          <div key={key} className="border-t border-graphite pt-1.5 mt-10">
+      {/* 5-7. Terms, signatures and footer stay together: on one page, or all on the next */}
+      <div className="paper-block mt-auto pt-5">
+        <section className="border-t border-[#dcd9d2] pt-3 leading-[1.35]">
+          <div className={`grid gap-6 ${both ? "grid-cols-2" : "grid-cols-1"}`}>
             {langs.map((l) => (
-              <div key={l} dir={l === "ar" ? "rtl" : "ltr"} className="text-center">
-                {tx(key, l)}
+              <div key={l} dir={l === "ar" ? "rtl" : "ltr"}>
+                <div className="mb-1 font-semibold">{tx("paperTerms", l)}</div>
+                <ol className="space-y-0.5">
+                  {terms(l).map((text, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="shrink-0">{l === "ar" ? `${arabicNumber(i + 1)}.` : `${i + 1}.`}</span>
+                      <span>{text}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             ))}
           </div>
-        ))}
-      </section>
+        </section>
 
-      {/* 7. Footer */}
-      <footer className={`mt-auto pt-3 border-t border-[#dcd9d2] ${GREY} flex flex-wrap gap-x-3 gap-y-0.5 text-[12px]`}>
-        <Footer
-          parts={[
-            footerName,
-            footerAddress,
-            clean(company?.phone) && <span dir="ltr">{clean(company?.phone)}</span>,
-            clean(company?.email) && <span dir="ltr">{clean(company?.email)}</span>,
-            clean(company?.tax_reg_no) && (
-              <span>
-                {tx("paperTaxNo", footerLang)} <span dir="ltr">{clean(company?.tax_reg_no)}</span>
-              </span>
-            ),
-          ]}
-        />
-      </footer>
+        <section className="mt-4 grid grid-cols-2 gap-16">
+          {(["paperForCompany", "paperClientAcceptance"] as const).map((key) => (
+            <div key={key} className="mt-[28px] border-t border-graphite pt-1.5">
+              {langs.map((l) => (
+                <div key={l} dir={l === "ar" ? "rtl" : "ltr"} className="text-center">
+                  {tx(key, l)}
+                </div>
+              ))}
+            </div>
+          ))}
+        </section>
+
+        <footer className={`mt-4 border-t border-[#dcd9d2] pt-3 text-[12px] ${GREY}`}>
+          <Footer parts={[footerName, footerAddress]} />
+          <Footer
+            parts={[
+              clean(company?.phone) && <span dir="ltr">{clean(company?.phone)}</span>,
+              clean(company?.email) && <span dir="ltr">{clean(company?.email)}</span>,
+              clean(company?.tax_reg_no) && (
+                <span>
+                  {tx("paperTaxNo", footerLang)} <span dir="ltr">{clean(company?.tax_reg_no)}</span>
+                </span>
+              ),
+            ]}
+          />
+        </footer>
+      </div>
     </div>
   );
 }
 
+/** One footer line: the parts that exist, separated by dots (none leading or trailing). */
 function Footer({ parts }: { parts: (ReactNode | false | "")[] }) {
   const shown = parts.filter(Boolean);
+  if (shown.length === 0) return null;
   return (
-    <>
+    <div>
       {shown.map((p, i) => (
         <span key={i}>
-          {i > 0 && <span className="me-3">·</span>}
+          {i > 0 && <span className="mx-2">·</span>}
           {p}
         </span>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -406,11 +435,11 @@ function TotalsLine({
   if (both) {
     return (
       <div className={`grid grid-cols-[1fr_1fr_auto] items-baseline gap-2 ${size}`}>
-        <span>
+        <span className="whitespace-nowrap">
           {label}
           {extra}
         </span>
-        <span dir="rtl" className="text-end">
+        <span dir="rtl" className="whitespace-nowrap text-end">
           {labelAr}
           {extra}
         </span>
@@ -420,7 +449,7 @@ function TotalsLine({
   }
   return (
     <div className={`flex items-baseline justify-between gap-3 ${size}`}>
-      <span>
+      <span className="whitespace-nowrap">
         {mode === "ar" ? labelAr : label}
         {extra}
       </span>

@@ -827,7 +827,7 @@ export const dict = {
     paperSubtotal: "المجموع الفرعي",
     paperDiscount: "الخصم",
     paperTax: "ضريبة المبيعات",
-    paperTotal: "الإجمالي بالدينار الأردني",
+    paperTotal: "الإجمالي (د.أ)",
     paperTerms: "الشروط",
     paperTermValidity: "هذا العرض صالح لغاية {date}.",
     paperTermPayment: "الدفع:",

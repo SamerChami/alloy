@@ -37,10 +37,10 @@ body {
 /* Printed quotation (Stage 20d-3) */
 @page {
   size: A4;
-  margin: 12mm;
+  margin: 10mm;
 }
 .paper-sheet {
-  padding: 12mm;
+  padding: 10mm;
 }
 @media print {
   html,

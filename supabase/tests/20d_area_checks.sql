@@ -247,12 +247,13 @@ begin
 end $$;
 
 -- ===== A8: defaults; removing a category row brings the standard text back ===
+-- (changed by 20d-3-FIX: a category with no lines left is removed)
 -- Wanted: payment "50% on signing, 50% ten days before delivery." | blank category stored as Cabinets
 --         | section stored as [Kitchen] | after delete text "Cabinets, end panels, plinth and fillers" amount 80.000
---         | moving the line to Accessories: Cabinets 0.000 (0 lines), Accessories 80.000 (1 lines) | total 92.800
+--         | moving the line to Accessories: Cabinets rows 0, Accessories 80.000 (1 lines) | total 92.800
 --         | company ALLOY / 040185699
 do $$
-declare v_client uuid; v_q uuid; r record; l record; x record; y record; c record;
+declare v_client uuid; v_q uuid; r record; l record; x record; n int; c record;
 begin
   insert into clients (full_name, phone) values ('TEST client 20d', '0790000000') returning id into v_client;
   insert into quotations (client_id, tax_pct) values (v_client, 16) returning id into v_q;
@@ -264,11 +265,66 @@ begin
   delete from quotation_area_categories where quotation_id = v_q;
   select * into x from quotation_area_categories where quotation_id = v_q and category = 'Cabinets';
   update quotation_items set category = 'Accessories' where quotation_id = v_q;
-  select * into y from quotation_area_categories where quotation_id = v_q and category = 'Cabinets';
+  select count(*) into n from quotation_area_categories where quotation_id = v_q and category = 'Cabinets';
   select * into c from quotation_area_categories where quotation_id = v_q and category = 'Accessories';
-  raise exception 'RESULT A8 -> payment "%" | blank category stored as % | section stored as [%] | after delete text "%" amount % | moving the line to Accessories: Cabinets % (% lines), Accessories % (% lines) | total % | company % / %',
+  raise exception 'RESULT A8 -> payment "%" | blank category stored as % | section stored as [%] | after delete text "%" amount % | moving the line to Accessories: Cabinets rows %, Accessories % (% lines) | total % | company % / %',
     r.payment_terms_en, l.category, l.section, x.includes_en, x.amount_jod,
-    y.amount_jod, y.line_count, c.amount_jod, c.line_count,
+    n, c.amount_jod, c.line_count,
     (select total_jod from quotations where id = v_q),
     (select name_en from company_settings), (select tax_reg_no from company_settings);
+end $$;
+
+-- ===== A9 (20d-3-FIX): an area lives only while it has lines ===================
+-- Wanted: Kitchen 10 % gives total 106.720 | last line moved out: Kitchen rows 0, total 116.000
+--         | name used again: discount 0.000 amount, Arabic name none, comes after Bedroom yes, total 174.000
+--         | import replace keeps: discount 10.000 percent, text "My text", Kitchen lines 1, total 52.200
+--         | revision: areas 2, total 58.000 | empty area rows 0, empty category rows 0
+do $$
+declare v_client uuid; v_q uuid; v_r uuid; t1 numeric; t2 numeric; t3 numeric; t4 numeric; n int;
+        a record; b record; k record; txt text; kl int; ra int; tr numeric; e1 int; e2 int;
+begin
+  insert into clients (full_name, phone) values ('TEST client 20d', '0790000000') returning id into v_client;
+  insert into quotations (client_id, tax_pct) values (v_client, 16) returning id into v_q;
+  insert into quotation_items (quotation_id, description, qty, unit_price_jod, section, sort_order) values
+    (v_q, 'TEST base', 1, 80, 'Kitchen', 1), (v_q, 'TEST robe', 1, 20, 'Bedroom', 2);
+  update quotation_areas set discount_kind = 'percent', discount_value = 10, name_ar = 'x'
+   where quotation_id = v_q and name = 'Kitchen';
+  select total_jod into t1 from quotations where id = v_q;
+
+  -- the only Kitchen line moves to Bedroom: the Kitchen row (and its discount) must go
+  update quotation_items set section = 'Bedroom' where quotation_id = v_q and description = 'TEST base';
+  select count(*) into n from quotation_areas where quotation_id = v_q and name = 'Kitchen';
+  select total_jod into t2 from quotations where id = v_q;
+
+  -- Kitchen is used again: a fresh area, no discount, last in the order
+  insert into quotation_items (quotation_id, description, qty, unit_price_jod, section, sort_order)
+    values (v_q, 'TEST new', 1, 50, 'Kitchen', 3);
+  select * into a from quotation_areas where quotation_id = v_q and name = 'Kitchen';
+  select * into b from quotation_areas where quotation_id = v_q and name = 'Bedroom';
+  select total_jod into t3 from quotations where id = v_q;
+
+  -- "replace this area's lines" in the import keeps the area's discount and text
+  update quotation_areas set discount_kind = 'percent', discount_value = 10 where quotation_id = v_q and name = 'Kitchen';
+  update quotation_area_categories set includes_en = 'My text' where quotation_id = v_q and area = 'Kitchen';
+  delete from quotation_items where quotation_id = v_q and section = 'Bedroom';
+  perform quotation_import_items(v_q,
+    '[{"item_no":"1","code":"T20D-NOPE","description":"d","width_mm":600,"height_mm":720,"depth_mm":560,"lines":[]}]'::jsonb,
+    ' Kitchen ', true);
+  update quotation_items set unit_price_jod = 50 where quotation_id = v_q;
+  select * into k from quotation_areas where quotation_id = v_q and name = 'Kitchen';
+  select includes_en into txt from quotation_area_categories where quotation_id = v_q and area = 'Kitchen';
+  select count(*) into kl from quotation_items where quotation_id = v_q and section = 'Kitchen';
+  select total_jod into t4 from quotations where id = v_q;
+
+  insert into quotation_items (quotation_id, description, qty, unit_price_jod, section, sort_order)
+    values (v_q, 'TEST robe 2', 1, 5, 'Bedroom', 9);
+  v_r := revise_quotation(v_q);
+  select count(*) into ra from quotation_areas where quotation_id = v_r;
+  select total_jod into tr from quotations where id = v_r;
+  select count(*) into e1 from quotation_areas where quotation_id in (v_q, v_r) and line_count = 0;
+  select count(*) into e2 from quotation_area_categories where quotation_id in (v_q, v_r) and line_count = 0;
+  raise exception 'RESULT A9 -> Kitchen 10 %% gives total % | last line moved out: Kitchen rows %, total % | name used again: discount % %, Arabic name %, comes after Bedroom %, total % | import replace keeps: discount % %, text "%", Kitchen lines %, total % | revision: areas %, total % | empty area rows %, empty category rows %',
+    t1, n, t2, a.discount_value, a.discount_kind, coalesce(a.name_ar, 'none'),
+    case when a.sort_order > b.sort_order then 'yes' else 'NO' end, t3,
+    k.discount_value, k.discount_kind, txt, kl, t4, ra, tr, e1, e2;
 end $$;

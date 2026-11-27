@@ -68,7 +68,13 @@ export default async function QuotationPrintPage({
     .select(`${QUOTATION_COLUMNS}, created_by, client:clients(id, full_name, phone, location)`)
     .eq("id", id)
     .maybeSingle();
-  if (!quotation) return <QuotationNotFound />;
+  if (!quotation) {
+    return (
+      <div className="mx-auto max-w-3xl p-8">
+        <QuotationNotFound />
+      </div>
+    );
+  }
   const q = quotation as unknown as PrintQuotation;
 
   const [{ data: areas }, { data: areaCategories }, { data: company }, { data: totals }, { data: preparer }] =
@@ -99,6 +105,11 @@ export default async function QuotationPrintPage({
     (totals ?? []) as unknown as AreaTotalsRow[],
     paramToArea(area),
   );
+
+  if (!paper && paramToArea(area) !== null && printableAreas(areaRows).length > 0) {
+    // The link names an area that is not printable: print the whole quotation instead.
+    redirect(`/quotations/${id}/print${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`);
+  }
 
   if (!paper) {
     return (
