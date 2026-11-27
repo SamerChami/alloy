@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { dict } from "@/lib/i18n";
+import { paperArabic, paperLatin } from "../../../paperFonts";
 import { paperAmount, paperDate, type PaperArea, type PaperModel } from "@/lib/quotationPaper";
 
 export type PaperMode = "both" | "en" | "ar";
@@ -128,7 +129,8 @@ export function QuotationPaper({
   return (
     <div
       dir={mode === "ar" ? "rtl" : "ltr"}
-      className={`paper-sheet mx-auto bg-paper shadow-lg w-[210mm] min-h-[272mm] flex flex-col text-graphite ${
+      style={{ fontFamily: "var(--font-paper-latin), var(--font-paper-arabic), sans-serif" }}
+      className={`${paperLatin.variable} ${paperArabic.variable} paper-sheet mx-auto bg-paper shadow-lg w-[210mm] min-h-[272mm] flex flex-col text-graphite ${
         mode === "ar" ? "text-[13px]" : "text-[12px]"
       }`}
     >
