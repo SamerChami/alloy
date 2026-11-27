@@ -81,8 +81,11 @@ function MaterialForm({
 
   const set =
     (key: keyof FormState) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      // A message about a field goes away as soon as the form changes.
+      setError(null);
       setForm((p) => ({ ...p, [key]: e.target.value }));
+    };
 
   const depth = Number(settings.countertop_depth_mm);
   const len = num(form.length_mm);
@@ -202,6 +205,9 @@ function MaterialForm({
         {field("length_mm", "countertopLength", "1")}
         {field("width_mm", "countertopWidth", "1")}
         {field("thickness_mm", "countertopThickness", "1")}
+        {form.price_unit === "lm" && (
+          <p className="text-xs text-slate sm:col-span-2 lg:col-span-4">{t("countertopSizeOptional")}</p>
+        )}
         {field("cost_jod", "countertopCost", "0.001")}
         {field("price_jod", "countertopRetail", "0.001")}
         {field("cutout_cost_jod", "countertopCutoutCost", "0.001")}
@@ -226,13 +232,24 @@ function MaterialForm({
       </div>
 
       {perPrice !== null && perCost !== null ? (
-        <p className="text-xs text-slate" dir="ltr">
+        <p className="text-xs text-slate">
           {t("countertopPerMetrePreview")
-            .replace("{price}", jod(perPrice))
-            .replace("{cost}", jod(perCost))}
+            .split(/(\{price\}|\{cost\})/)
+            .map((part, i) =>
+              part === "{price}" || part === "{cost}" ? (
+                <span key={i} dir="ltr" className="[unicode-bidi:isolate]">
+                  {jod(part === "{price}" ? perPrice : perCost)}
+                </span>
+              ) : (
+                part
+              ),
+            )}
         </p>
       ) : (
-        <p className="text-xs text-rust">{t("countertopSheetNeedsSize")}</p>
+        // The same message is shown as an error after a failed save; show it once.
+        error !== t("countertopSheetNeedsSize") && (
+          <p className="text-xs text-rust">{t("countertopSheetNeedsSize")}</p>
+        )
       )}
       {error && <p className="text-rust text-sm">{error}</p>}
       <div className="flex gap-2">

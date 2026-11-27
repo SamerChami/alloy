@@ -20,6 +20,7 @@ type Edit = {
   description: string;
   section: string;
   category: string;
+  hasCountertop: boolean;
   notes: string;
   code: string;
   w: string;
@@ -114,6 +115,7 @@ export function LinesTable({
       description: l.description,
       section: l.section ?? "",
       category: l.category,
+      hasCountertop: l.has_countertop,
       notes: l.notes ?? "",
       code: l.code ?? "",
       w: l.width_mm != null ? String(l.width_mm) : "",
@@ -124,12 +126,13 @@ export function LinesTable({
 
   async function saveEdit(l: QuotationItemRow) {
     if (!edit || !edit.description.trim()) return;
-    const patch: Record<string, string | number | null> = {
+    const patch: Record<string, string | number | boolean | null> = {
       description: edit.description.trim(),
       section: edit.section.trim() || null,
       category: edit.category.trim() || null,
       notes: edit.notes.trim() || null,
     };
+    if (edit.hasCountertop !== l.has_countertop) patch.has_countertop = edit.hasCountertop;
     if (l.price_source === "manual") {
       patch.code = edit.code.trim() || null;
       patch.width_mm = whole(edit.w);
@@ -459,7 +462,7 @@ export function LinesTable({
                         jod(l.unit_price_jod)
                       )}
                       {!manual && priceChanged(l) && (
-                        <div className="text-xs text-slate">
+                        <div className={`text-xs text-slate ${isTop ? "whitespace-normal" : ""}`}>
                           {t("quoteListPrice")}: {jod(l.list_price_jod)}
                         </div>
                       )}
@@ -583,6 +586,15 @@ export function LinesTable({
                               onChange={(e) => setEdit({ ...edit, category: e.target.value })}
                             />
                           </div>
+                          <label className="flex items-center gap-2 cursor-pointer select-none self-end pb-2">
+                            <input
+                              type="checkbox"
+                              className="w-4 h-4 accent-brass"
+                              checked={edit.hasCountertop}
+                              onChange={(e) => setEdit({ ...edit, hasCountertop: e.target.checked })}
+                            />
+                            <span className="text-sm font-medium">{t("takesCountertop")}</span>
+                          </label>
                           {manual && (
                             <>
                               <div>

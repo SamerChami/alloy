@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { dict } from "@/lib/i18n";
 import { paperArabic, paperLatin } from "../../../paperFonts";
 import { paperAmount, paperDate, type PaperArea, type PaperModel } from "@/lib/quotationPaper";
@@ -23,6 +23,8 @@ const GREY = "text-[#6b6a6c]";
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 const arabicNumber = (n: number) => String(n).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)]);
 const clean = (v: string | null | undefined) => (v ?? "").trim();
+/** Linear metres for a part line: two decimals. */
+const paperMetres = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The printed quotation. Plain markup, no hooks: everything it shows was prepared by buildPaper. */
 export function QuotationPaper({
@@ -236,7 +238,8 @@ export function QuotationPaper({
               </td>
             </tr>
             {a.rows.map((r) => (
-              <tr key={r.category} className="border-b border-[#dcd9d2] align-top">
+              <Fragment key={r.category}>
+              <tr className={`${r.countertop ? "" : "border-b border-[#dcd9d2] "}align-top`}>
                 <td className={`${rowPad} pe-2 font-semibold`}>
                   {both && r.categoryAr !== r.category ? (
                     <div className="flex justify-between gap-2">
@@ -248,7 +251,18 @@ export function QuotationPaper({
                   )}
                 </td>
                 <td className={`${rowPad} pe-2 whitespace-pre-wrap`}>
-                  {both && r.includesAr && r.includesAr !== r.includesEn ? (
+                  {r.countertop ? (
+                    both && r.countertop.materialAr !== r.countertop.material ? (
+                      <div className="flex justify-between gap-3">
+                        <span className="basis-1/2">{r.countertop.material}</span>
+                        <span dir="rtl" className="basis-1/2">
+                          {r.countertop.materialAr}
+                        </span>
+                      </div>
+                    ) : (
+                      <div>{mode === "ar" ? r.countertop.materialAr : r.countertop.material}</div>
+                    )
+                  ) : both && r.includesAr && r.includesAr !== r.includesEn ? (
                     <div className="flex justify-between gap-3">
                       <span className="basis-1/2">{r.includesEn}</span>
                       <span dir="rtl" className="basis-1/2">
@@ -259,8 +273,48 @@ export function QuotationPaper({
                     <div>{mode === "ar" ? r.includesAr : r.includesEn}</div>
                   )}
                 </td>
-                <td className={`${rowPad} text-end`}>{amount(r.amount)}</td>
+                <td className={`${rowPad} text-end ${r.countertop ? "font-semibold" : ""}`}>{amount(r.amount)}</td>
               </tr>
+              {r.countertop?.parts.map((p, i, all) => {
+                const last = i === all.length - 1;
+                const qty = (l: L) => (
+                  <>
+                    {" · "}
+                    <span dir="ltr" className="[unicode-bidi:isolate]">
+                      {p.metres !== null ? `${paperMetres(p.metres)} ${tx("paperMetreUnit", l)}` : p.pieces}
+                    </span>
+                  </>
+                );
+                return (
+                  <tr
+                    key={`${r.category}-part-${i}`}
+                    className={`align-top text-[#6b6a6c] ${last ? "border-b border-[#dcd9d2]" : ""}`}
+                  >
+                    <td className="py-[2px] pe-2" />
+                    <td className="py-[2px] pe-2">
+                      {both && p.labelAr !== p.label ? (
+                        <div className="flex justify-between gap-3">
+                          <span className="basis-1/2">
+                            {p.label}
+                            {qty("en")}
+                          </span>
+                          <span dir="rtl" className="basis-1/2">
+                            {p.labelAr}
+                            {qty("ar")}
+                          </span>
+                        </div>
+                      ) : (
+                        <div>
+                          {mode === "ar" ? p.labelAr : p.label}
+                          {qty(mode === "ar" ? "ar" : "en")}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-[2px] text-end">{amount(p.amount)}</td>
+                  </tr>
+                );
+              })}
+              </Fragment>
             ))}
             {!single && (
               <>

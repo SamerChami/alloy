@@ -9,6 +9,7 @@ import {
   paramToArea,
   printableAreas,
   type AreaTotalsRow,
+  type PaperCountertopInput,
   type PaperQuotation,
 } from "./quotationPaper";
 
@@ -93,7 +94,12 @@ describe("the combined paper", () => {
     });
   });
   it("Arabic falls back to English", () => {
-    expect(p.areas[1].rows[0]).toMatchObject({ categoryAr: "الخزائن", includesEn: "Cabinets text", includesAr: "Cabinets text" });
+    expect(p.areas[1].rows[0]).toMatchObject({
+      categoryAr: "الخزائن",
+      includesEn: "Cabinets text",
+      includesAr: "Cabinets text",
+      countertop: null,
+    });
     expect(p.areas[1].rows[1].categoryAr).toBe("Countertop");
   });
   it("a percent discount on the whole is named", () => {
@@ -176,5 +182,88 @@ describe("helpers", () => {
     // half the lines have a known cost: they carry half the discount
     expect(marginAfterDiscounts(100, 60, 200, 20)).toEqual({ revenue: 90, margin: 30 });
     expect(marginAfterDiscounts(0, 0, 0, 0)).toEqual({ revenue: 0, margin: 0 });
+  });
+});
+
+describe("countertop parts under the Countertop row", () => {
+  // The worked example of supabase/tests/21a_countertop_checks.sql (C3):
+  // work surface 2.75 m 330.000, cladding 2.62 m 314.400, waterfall 0.88 m 105.600,
+  // two cut-outs 30.000 = 780.000; a plinth at zero has no line and is not printed.
+  const part = (
+    id: string,
+    kind: PaperCountertopInput["parts"][number]["kind"],
+    en: string,
+    ar: string | null,
+    sort: number,
+    metres: number | null,
+    amount: number,
+    qty = 1,
+    item: string | null = "line-" + id,
+  ) => ({
+    id,
+    countertop_id: "c1",
+    kind,
+    label_en: en,
+    label_ar: ar,
+    length_mm: null,
+    width_mm: null,
+    qty,
+    sort_order: sort,
+    metres,
+    amount_jod: amount,
+    item_id: item,
+  });
+  const ct: PaperCountertopInput = {
+    id: "c1",
+    quotation_id: "q",
+    area: "Kitchen",
+    material_id: "m",
+    material_name_en: "TEST quartz",
+    material_name_ar: null,
+    list_price_per_m_jod: 120,
+    price_per_m_jod: 120,
+    cost_per_m_jod: 70,
+    list_cutout_price_jod: 15,
+    cutout_price_jod: 15,
+    cutout_cost_jod: 8,
+    overhang_mm: 20,
+    depth_mm: 600,
+    run_mm: 2750,
+    parts: [
+      part("p3", "cutout", "Cut-outs", "فتحات", 3, null, 30, 2),
+      part("p0", "top", "Work surface", "سطح العمل", 0, 2.75, 330),
+      part("p4", "plinth", "Plinth", null, 4, 0, 0, 1, null),
+      part("p1", "cladding", "Wall cladding", null, 1, 2.62, 314.4),
+      part("p2", "waterfall", "Waterfall side", null, 2, 0.88, 105.6),
+    ],
+  };
+  const kitchenCats = [cat("Kitchen", "Cabinets", 10, 450, 5), cat("Kitchen", "Countertop", 20, 780, 4)];
+  const kitchen = [area("Kitchen", 1, 1230, 0, "amount", 0, 9)];
+  const hq: PaperQuotation = { ...q, subtotal_jod: 1230, discount_value: 0, discount_jod: 0, tax_jod: 196.8, total_jod: 1426.8 };
+
+  it("material and charged parts, in order; the amounts are the stored ones", () => {
+    const p = buildPaper(hq, kitchen, kitchenCats, [], null, [ct])!;
+    const row = p.areas[0].rows[1];
+    expect(row.category).toBe("Countertop");
+    expect(row.amount).toBe(780);
+    expect(row.countertop).toEqual({
+      material: "TEST quartz",
+      materialAr: "TEST quartz",
+      parts: [
+        { label: "Work surface", labelAr: "سطح العمل", metres: 2.75, pieces: null, amount: 330 },
+        { label: "Wall cladding", labelAr: "Wall cladding", metres: 2.62, pieces: null, amount: 314.4 },
+        { label: "Waterfall side", labelAr: "Waterfall side", metres: 0.88, pieces: null, amount: 105.6 },
+        { label: "Cut-outs", labelAr: "فتحات", metres: null, pieces: 2, amount: 30 },
+      ],
+    });
+    const sum = row.countertop!.parts.reduce((s, x) => s + x.amount, 0);
+    expect(Math.round(sum * 1000) / 1000).toBe(row.amount);
+    expect(p.areas[0].rows[0].countertop).toBeNull();
+  });
+
+  it("no countertop for the area, or none passed: a plain row", () => {
+    expect(buildPaper(hq, kitchen, kitchenCats, [], null)!.areas[0].rows[1].countertop).toBeNull();
+    expect(buildPaper(hq, kitchen, kitchenCats, [], null, [{ ...ct, area: "Other" }])!.areas[0].rows[1].countertop).toBeNull();
+    expect(buildPaper(hq, kitchen, kitchenCats, [], null, [{ ...ct, parts: [] }])!.areas[0].rows[1].countertop).toBeNull();
   });
 });

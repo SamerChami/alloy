@@ -323,14 +323,16 @@ function CountertopBlock({
   const { t, lang } = useLang();
   const uid = useId();
   const [newMaterial, setNewMaterial] = useState<string | null>(null);
-  const [newKind, setNewKind] = useState<CountertopPartKind>("upstand");
+  const [newKind, setNewKind] = useState<CountertopPartKind | "">("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [confirmPart, setConfirmPart] = useState<string | null>(null);
 
   const parts = [...ct.parts].sort((a, b) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const hasCutout = parts.some((p) => p.kind === "cutout");
   const total = parts.reduce((s, p) => s + Number(p.amount_jod), 0);
-  const counted = cabinets.filter((l) => l.has_countertop).length;
+  // Only the lines workSurface() really uses: they take a top and have both width and depth.
+  const counted = cabinets.filter((l) => l.has_countertop && l.width_mm != null && l.depth_mm != null).length;
+  const newMaterialRow = newMaterial ? materials.find((m) => m.id === newMaterial) : undefined;
   const { ignored } = workSurface(
     cabinets.map((l) => ({
       qty: Number(l.qty),
@@ -432,7 +434,8 @@ function CountertopBlock({
         </div>
         <div className="text-xs text-slate space-y-0.5 self-end">
           <div>
-            {t("countertopRun")}: <span className="tabular-nums" dir="ltr">{Number(ct.run_mm)} mm</span>
+            {t("countertopRun")}:{" "}
+            <span className="tabular-nums [unicode-bidi:isolate]" dir="ltr">{Number(ct.run_mm)} mm</span>
           </div>
           <div>
             {t("countertopCabinets")}: <span className="tabular-nums" dir="ltr">{counted}</span>
@@ -447,7 +450,12 @@ function CountertopBlock({
 
       {draft && newMaterial && (
         <div className="p-3 rounded-xl border border-rust/30 bg-rust/5 flex flex-wrap items-center gap-3">
-          <p className="text-sm flex-1">{t("countertopChangeMaterialConfirm")}</p>
+          <div className="text-sm flex-1 space-y-1">
+            <p>{t("countertopChangeMaterialConfirm")}</p>
+            {hasCutout && newMaterialRow && Number(newMaterialRow.cutout_price_jod) === 0 && (
+              <p className="text-rust">{t("countertopChangeMaterialCutouts")}</p>
+            )}
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               className="btn-primary text-sm"
@@ -513,6 +521,9 @@ function CountertopBlock({
                       </div>
                     ) : (
                       <span dir={lang === "ar" && p.label_ar ? "rtl" : undefined}>{partLabel(p)}</span>
+                    )}
+                    {isTop && Number(p.metres ?? 0) === 0 && (
+                      <div className="text-xs text-slate mt-1">{t("countertopNoCabinets")}</div>
                     )}
                   </td>
                   <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
@@ -657,8 +668,9 @@ function CountertopBlock({
             className="input w-auto"
             value={newKind}
             disabled={busy}
-            onChange={(e) => setNewKind(e.target.value as CountertopPartKind)}
+            onChange={(e) => setNewKind(e.target.value as CountertopPartKind | "")}
           >
+            <option value="">{t("countertopChoosePart")}</option>
             {COUNTERTOP_TYPED_KINDS.map((k) => (
               <option key={k} value={k}>
                 {t(`countertopKind_${k}` as TKey)}
@@ -667,8 +679,13 @@ function CountertopBlock({
           </select>
           <button
             className="btn-ghost flex items-center gap-2 text-sm"
-            disabled={busy}
-            onClick={() => onAddPart(ct.id, { kind: newKind, ...prefill(newKind, ct, settings), sort_order: nextSortOrder })}
+            disabled={busy || !newKind}
+            onClick={async () => {
+              if (!newKind) return;
+              if (await onAddPart(ct.id, { kind: newKind, ...prefill(newKind, ct, settings), sort_order: nextSortOrder })) {
+                setNewKind("");
+              }
+            }}
           >
             <Plus size={15} />
             {t("countertopAddPart")}
@@ -696,7 +713,7 @@ function CountertopBlock({
                   setConfirmRemove(false);
                 }}
               >
-                {t("confirmDelete")}
+                {t("confirm")}
               </button>
               <button className="btn-ghost text-sm" onClick={() => setConfirmRemove(false)}>
                 {t("cancel")}

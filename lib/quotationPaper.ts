@@ -11,11 +11,21 @@
  *
  * Two papers:
  *   - combined: every area, then the quotation's own subtotal / discount / tax / total
+ * A Countertop row carries its material and one sub-row per charged part
+ * (metres or pieces, and the amount the database stored for it).
+ *
  *   - one area: that area alone, same quotation number; two discount lines:
  *     the area's own discount, and its share of the discount on the whole
  *     quotation (the "project discount")
  */
 import type { QuotationAreaCategoryRow, QuotationAreaRow } from "./quotationAreas";
+import type { QuotationCountertopPartRow, QuotationCountertopRow } from "./countertops";
+
+/** The category the database writes an area's countertop lines into. */
+export const COUNTERTOP_CATEGORY = "Countertop";
+
+/** A countertop with its parts, as the print page loads it. */
+export type PaperCountertopInput = QuotationCountertopRow & { parts: QuotationCountertopPartRow[] };
 
 /** What the paper needs from the quotation header. */
 export type PaperQuotation = {
@@ -41,6 +51,26 @@ export type AreaTotalsRow = {
   total_jod: number;
 };
 
+/** One part of an area's countertop, printed as a sub-row under the Countertop row. */
+export type PaperCountertopPart = {
+  label: string;
+  /** Arabic label; falls back to the English one. */
+  labelAr: string;
+  /** Linear metres; null for cut-outs. */
+  metres: number | null;
+  /** Number of cut-outs; null for the other parts. */
+  pieces: number | null;
+  amount: number;
+};
+
+export type PaperCountertop = {
+  material: string;
+  /** Arabic name; falls back to the English one. */
+  materialAr: string;
+  /** Only the parts that are charged (those with a line), in their order. */
+  parts: PaperCountertopPart[];
+};
+
 export type PaperRow = {
   category: string;
   /** Arabic name; falls back to the English one. */
@@ -49,6 +79,8 @@ export type PaperRow = {
   /** Arabic text; falls back to the English one. */
   includesAr: string;
   amount: number;
+  /** Set on the Countertop row of an area that has a countertop with charged parts. */
+  countertop: PaperCountertop | null;
 };
 
 export type PaperArea = {
@@ -131,7 +163,32 @@ export function printableAreas(areas: QuotationAreaRow[]): QuotationAreaRow[] {
     .sort((a, b) => a.sort_order - b.sort_order || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-function buildArea(a: QuotationAreaRow, categoryRows: QuotationAreaCategoryRow[]): PaperArea {
+function buildCountertop(c: PaperCountertopInput | undefined): PaperCountertop | null {
+  if (!c) return null;
+  const parts = [...(c.parts ?? [])]
+    .filter((p) => p.item_id != null)
+    .sort((x, y) => x.sort_order - y.sort_order || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+    .map((p) => ({
+      label: text(p.label_en),
+      labelAr: text(p.label_ar) || text(p.label_en),
+      metres: p.kind === "cutout" ? null : n(p.metres),
+      pieces: p.kind === "cutout" ? n(p.qty) : null,
+      amount: n(p.amount_jod),
+    }));
+  if (parts.length === 0) return null;
+  return {
+    material: text(c.material_name_en),
+    materialAr: text(c.material_name_ar) || text(c.material_name_en),
+    parts,
+  };
+}
+
+function buildArea(
+  a: QuotationAreaRow,
+  categoryRows: QuotationAreaCategoryRow[],
+  countertops: PaperCountertopInput[],
+): PaperArea {
+  const countertop = buildCountertop(countertops.find((c) => c.area === a.name));
   const rows = categoryRows
     .filter((r) => r.area === a.name && n(r.line_count) > 0)
     .sort((x, y) => x.sort_order - y.sort_order || (x.category < y.category ? -1 : x.category > y.category ? 1 : 0))
@@ -141,6 +198,7 @@ function buildArea(a: QuotationAreaRow, categoryRows: QuotationAreaCategoryRow[]
       includesEn: text(r.includes_en),
       includesAr: text(r.includes_ar) || text(r.includes_en),
       amount: n(r.amount_jod),
+      countertop: r.category === COUNTERTOP_CATEGORY ? countertop : null,
     }));
   const discount = n(a.discount_jod);
   return {
@@ -165,6 +223,7 @@ export function buildPaper(
   categoryRows: QuotationAreaCategoryRow[],
   areaTotals: AreaTotalsRow[],
   area: string | null,
+  countertops: PaperCountertopInput[] = [],
 ): PaperModel | null {
   const printable = printableAreas(areas);
   if (printable.length === 0) return null;
@@ -173,7 +232,7 @@ export function buildPaper(
   if (area === null) {
     return {
       single: false,
-      areas: printable.map((a) => buildArea(a, categoryRows)),
+      areas: printable.map((a) => buildArea(a, categoryRows, countertops)),
       totals: {
         subtotal: n(q.subtotal_jod),
         areaDiscount: 0,
@@ -190,7 +249,7 @@ export function buildPaper(
   const row = printable.find((a) => a.name === area);
   const t = areaTotals.find((x) => x.area === area);
   if (!row || !t) return null;
-  const built = buildArea(row, categoryRows);
+  const built = buildArea(row, categoryRows, countertops);
   const own = n(t.area_discount_jod);
   const share = n(t.share_discount_jod);
   return {

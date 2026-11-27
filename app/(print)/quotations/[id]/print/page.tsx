@@ -9,7 +9,17 @@ import {
   type QuotationAreaCategoryRow,
   type QuotationAreaRow,
 } from "@/lib/quotationAreas";
-import { buildPaper, paramToArea, printableAreas, type AreaTotalsRow } from "@/lib/quotationPaper";
+import {
+  QUOTATION_COUNTERTOP_COLUMNS,
+  QUOTATION_COUNTERTOP_PART_COLUMNS,
+} from "@/lib/countertops";
+import {
+  buildPaper,
+  paramToArea,
+  printableAreas,
+  type AreaTotalsRow,
+  type PaperCountertopInput,
+} from "@/lib/quotationPaper";
 import { dict } from "@/lib/i18n";
 import { QuotationNotFound } from "@/app/(app)/quotations/[id]/QuotationNotFound";
 import { PrintToolbar } from "./PrintToolbar";
@@ -77,8 +87,14 @@ export default async function QuotationPrintPage({
   }
   const q = quotation as unknown as PrintQuotation;
 
-  const [{ data: areas }, { data: areaCategories }, { data: company }, { data: totals }, { data: preparer }] =
-    await Promise.all([
+  const [
+    { data: areas },
+    { data: areaCategories },
+    { data: company },
+    { data: totals },
+    { data: preparer },
+    { data: countertops },
+  ] = await Promise.all([
       supabase
         .from("quotation_areas")
         .select(QUOTATION_AREA_COLUMNS)
@@ -95,7 +111,11 @@ export default async function QuotationPrintPage({
       q.created_by
         ? supabase.from("profiles").select("full_name").eq("id", q.created_by).maybeSingle()
         : Promise.resolve({ data: null }),
-    ]);
+      supabase
+        .from("quotation_countertops")
+        .select(`${QUOTATION_COUNTERTOP_COLUMNS}, parts:quotation_countertop_parts(${QUOTATION_COUNTERTOP_PART_COLUMNS})`)
+        .eq("quotation_id", id),
+  ]);
 
   const areaRows = (areas ?? []) as unknown as QuotationAreaRow[];
   const paper = buildPaper(
@@ -104,6 +124,7 @@ export default async function QuotationPrintPage({
     (areaCategories ?? []) as unknown as QuotationAreaCategoryRow[],
     (totals ?? []) as unknown as AreaTotalsRow[],
     paramToArea(area),
+    (countertops ?? []) as unknown as PaperCountertopInput[],
   );
 
   if (!paper && paramToArea(area) !== null && printableAreas(areaRows).length > 0) {
