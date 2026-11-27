@@ -6,6 +6,9 @@ import localFont from "next/font/local";
 export const paperLatin = localFont({
   variable: "--font-paper-latin",
   display: "swap",
+  // No automatic fallback font: next/font would add a local Arial before the
+  // next family, and Arial has Arabic letters, so Cairo would never be used.
+  adjustFontFallback: false,
   src: [
     { path: "../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2", weight: "400", style: "normal" },
     { path: "../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2", weight: "500", style: "normal" },
@@ -17,6 +20,9 @@ export const paperLatin = localFont({
 export const paperArabic = localFont({
   variable: "--font-paper-arabic",
   display: "swap",
+  // No automatic fallback font: next/font would add a local Arial before the
+  // next family, and Arial has Arabic letters, so Cairo would never be used.
+  adjustFontFallback: false,
   src: [
     { path: "../../node_modules/@fontsource/cairo/files/cairo-arabic-400-normal.woff2", weight: "400", style: "normal" },
     { path: "../../node_modules/@fontsource/cairo/files/cairo-arabic-500-normal.woff2", weight: "500", style: "normal" },
