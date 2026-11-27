@@ -38,6 +38,7 @@ export function ManualLineForm({
   const [h, setH] = useState("");
   const [d, setD] = useState("");
   const [notes, setNotes] = useState("");
+  const [hasCountertop, setHasCountertop] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +63,7 @@ export function ManualLineForm({
       height_mm: whole(h),
       depth_mm: whole(d),
       notes: notes.trim() || null,
+      has_countertop: hasCountertop,
       sort_order: nextSortOrder,
     });
     setBusy(false);
@@ -162,6 +164,10 @@ export function ManualLineForm({
               </div>
             ))}
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={hasCountertop} onChange={(e) => setHasCountertop(e.target.checked)} />
+            {t("takesCountertop")}
+          </label>
           <div>
             <label className="block text-sm font-medium mb-1">{t("notes")}</label>
             <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -78,12 +78,14 @@ export default async function ComponentsPage({
       countertopMaterials={(ctMaterials ?? []) as unknown as CountertopMaterialRow[]}
       countertopSettings={
         (ctSettings as unknown as CountertopSettings | null) ?? {
-          countertop_overhang_mm: 50,
+          // The database defaults, used only to price the material form's preview.
+          countertop_overhang_mm: 20,
           countertop_depth_mm: 600,
-          countertop_cladding_height_mm: 600,
-          countertop_upstand_height_mm: 100,
+          countertop_cladding_height_mm: 570,
+          countertop_upstand_height_mm: 60,
         }
       }
+      countertopSettingsLoaded={ctSettings != null}
       suppliers={(suppliers ?? []) as SupplierOption[]}
     />
   );

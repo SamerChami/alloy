@@ -334,10 +334,12 @@ function SettingsBlock({ settings }: { settings: CountertopSettings }) {
 export function CountertopMaterialsCard({
   materials,
   settings,
+  settingsLoaded,
   suppliers,
 }: {
   materials: CountertopMaterialRow[];
   settings: CountertopSettings;
+  settingsLoaded: boolean;
   suppliers: SupplierOption[];
 }) {
   const { t } = useLang();
@@ -445,10 +447,12 @@ export function CountertopMaterialsCard({
             />
           )}
 
-          <SettingsBlock
-            key={JSON.stringify(settings)}
-            settings={settings}
-          />
+          {settingsLoaded && (
+            <SettingsBlock
+              key={JSON.stringify(settings)}
+              settings={settings}
+            />
+          )}
         </div>
       )}
     </div>

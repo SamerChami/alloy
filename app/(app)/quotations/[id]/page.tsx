@@ -9,7 +9,15 @@ import {
   type QuotationAreaRow,
   type QuoteCategoryRow,
 } from "@/lib/quotationAreas";
-import { QuotationEditor, type FamilyMember, type QuotationWithClient } from "./QuotationEditor";
+import {
+  COUNTERTOP_MATERIAL_COLUMNS,
+  COUNTERTOP_SETTINGS_COLUMNS,
+  QUOTATION_COUNTERTOP_COLUMNS,
+  QUOTATION_COUNTERTOP_PART_COLUMNS,
+  type CountertopMaterialRow,
+  type CountertopSettings,
+} from "@/lib/countertops";
+import { QuotationEditor, type CountertopWithParts, type FamilyMember, type QuotationWithClient } from "./QuotationEditor";
 import { QuotationNotFound } from "./QuotationNotFound";
 import type { CatalogueItem, CatalogueSize } from "./CataloguePicker";
 
@@ -38,7 +46,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
   const q = quotation as unknown as QuotationWithClient;
 
   const rootId = q.root_id ?? q.id;
-  const [{ data: lines }, { data: family }, { data: areas }, { data: areaCategories }, { data: categories }] = await Promise.all([
+  const [{ data: lines }, { data: family }, { data: areas }, { data: areaCategories }, { data: categories }, { data: countertops }] = await Promise.all([
     supabase
       .from("quotation_items")
       .select(QUOTATION_ITEM_COLUMNS)
@@ -58,7 +66,23 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       .order("name"),
     supabase.from("quotation_area_categories").select(QUOTATION_AREA_CATEGORY_COLUMNS).eq("quotation_id", id),
     supabase.from("quote_categories").select(QUOTE_CATEGORY_COLUMNS).order("sort_order"),
+    supabase
+      .from("quotation_countertops")
+      .select(QUOTATION_COUNTERTOP_COLUMNS + ", parts:quotation_countertop_parts(" + QUOTATION_COUNTERTOP_PART_COLUMNS + ")")
+      .eq("quotation_id", id),
   ]);
+
+  // Countertop materials and settings are needed only while the quotation is a draft.
+  let ctMaterials: CountertopMaterialRow[] = [];
+  let ctSettings: CountertopSettings | null = null;
+  if (q.status === "draft") {
+    const [{ data: mats }, { data: sett }] = await Promise.all([
+      supabase.from("countertop_materials").select(COUNTERTOP_MATERIAL_COLUMNS).eq("is_active", true).order("name_en"),
+      supabase.from("pricing_settings").select(COUNTERTOP_SETTINGS_COLUMNS).single(),
+    ]);
+    ctMaterials = (mats ?? []) as unknown as CountertopMaterialRow[];
+    ctSettings = (sett as unknown as CountertopSettings | null) ?? null;
+  }
 
   // The catalogue is needed only while the quotation is a draft.
   let catalogue: CatalogueItem[] = [];
@@ -104,6 +128,9 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
       categories={(categories ?? []) as unknown as QuoteCategoryRow[]}
       catalogue={catalogue}
       sizes={sizes}
+      countertops={(countertops ?? []) as unknown as CountertopWithParts[]}
+      countertopMaterials={ctMaterials}
+      countertopSettings={ctSettings}
     />
   );
 }

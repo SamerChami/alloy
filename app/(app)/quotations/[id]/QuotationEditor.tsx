@@ -28,7 +28,17 @@ import {
   type QuotationAreaRow,
   type QuoteCategoryRow,
 } from "@/lib/quotationAreas";
+import {
+  QUOTATION_COUNTERTOP_COLUMNS,
+  QUOTATION_COUNTERTOP_PART_COLUMNS,
+  type CountertopMaterialRow,
+  type CountertopPartKind,
+  type CountertopSettings,
+  type QuotationCountertopPartRow,
+  type QuotationCountertopRow,
+} from "@/lib/countertops";
 import { StatusBadge } from "../StatusBadge";
+import { CountertopsCard } from "./CountertopsCard";
 import { CataloguePicker, type CatalogueItem, type CatalogueSize } from "./CataloguePicker";
 import { LinesTable } from "./LinesTable";
 import { PrintTextsCard } from "./PrintTextsCard";
@@ -39,9 +49,17 @@ import { TotalsCard } from "./TotalsCard";
 export type QuotationWithClient = QuotationRow & {
   client: { id: string; full_name: string; phone: string } | null;
 };
+export type CountertopWithParts = QuotationCountertopRow & { parts: QuotationCountertopPartRow[] };
+export type NewCountertopPart = {
+  kind: CountertopPartKind;
+  length_mm: number | null;
+  width_mm: number | null;
+  qty?: number;
+  sort_order: number;
+};
 export type FamilyMember = { id: string; code: string; status: QuoteStatus; revision: number };
 
-type Patch = Record<string, string | number | null>;
+type Patch = Record<string, string | number | boolean | null>;
 type Pending = QuoteStatus | "delete" | null;
 
 export function QuotationEditor({
@@ -53,6 +71,9 @@ export function QuotationEditor({
   categories,
   catalogue,
   sizes,
+  countertops: initialCountertops,
+  countertopMaterials,
+  countertopSettings,
 }: {
   quotation: QuotationWithClient;
   lines: QuotationItemRow[];
@@ -62,6 +83,9 @@ export function QuotationEditor({
   categories: QuoteCategoryRow[];
   catalogue: CatalogueItem[];
   sizes: CatalogueSize[];
+  countertops: CountertopWithParts[];
+  countertopMaterials: CountertopMaterialRow[];
+  countertopSettings: CountertopSettings | null;
 }) {
   const { t } = useLang();
   const router = useRouter();
@@ -69,6 +93,7 @@ export function QuotationEditor({
   const [lines, setLines] = useState(initialLines);
   const [areas, setAreas] = useState(initialAreas);
   const [areaCategories, setAreaCategories] = useState(initialAreaCategories);
+  const [countertops, setCountertops] = useState(initialCountertops);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
@@ -91,7 +116,7 @@ export function QuotationEditor({
 
   /** Read the quotation and its lines again: what the database says is what we show. */
   async function reload() {
-    const [{ data: q }, { data: l }, { data: a }, { data: ac }] = await Promise.all([
+    const [{ data: q }, { data: l }, { data: a }, { data: ac }, { data: ct }] = await Promise.all([
       supabase.from("quotations").select(QUOTATION_COLUMNS).eq("id", quotation.id).maybeSingle(),
       supabase
         .from("quotation_items")
@@ -109,11 +134,16 @@ export function QuotationEditor({
         .from("quotation_area_categories")
         .select(QUOTATION_AREA_CATEGORY_COLUMNS)
         .eq("quotation_id", quotation.id),
+      supabase
+        .from("quotation_countertops")
+        .select(QUOTATION_COUNTERTOP_COLUMNS + ", parts:quotation_countertop_parts(" + QUOTATION_COUNTERTOP_PART_COLUMNS + ")")
+        .eq("quotation_id", quotation.id),
     ]);
     if (q) setQuotation((prev) => ({ ...prev, ...(q as unknown as QuotationRow) }));
     if (l) setLines(l as unknown as QuotationItemRow[]);
     if (a) setAreas(a as unknown as QuotationAreaRow[]);
     if (ac) setAreaCategories(ac as unknown as QuotationAreaCategoryRow[]);
+    if (ct) setCountertops(ct as unknown as CountertopWithParts[]);
   }
 
   /** Every write: run it, show the database's message if it refuses, then reload. */
@@ -158,6 +188,19 @@ export function QuotationEditor({
     );
   const renameArea = (oldName: string, newName: string) =>
     write(() => supabase.rpc("quotation_rename_area", { p_quotation_id: quotation.id, p_old: oldName, p_new: newName }));
+  const setCountertop = (area: string, materialId: string) =>
+    write(() =>
+      supabase.rpc("quotation_set_countertop", { p_quotation_id: quotation.id, p_area: area, p_material_id: materialId }),
+    );
+  const updateCountertop = (id: string, patch: Patch) =>
+    write(() => supabase.from("quotation_countertops").update(patch).eq("id", id));
+  const removeCountertop = (id: string) => write(() => supabase.from("quotation_countertops").delete().eq("id", id));
+  const addCountertopPart = (countertopId: string, row: NewCountertopPart) =>
+    write(() => supabase.from("quotation_countertop_parts").insert({ countertop_id: countertopId, ...row }));
+  const updateCountertopPart = (id: string, patch: Patch) =>
+    write(() => supabase.from("quotation_countertop_parts").update(patch).eq("id", id));
+  const removeCountertopPart = (id: string) =>
+    write(() => supabase.from("quotation_countertop_parts").delete().eq("id", id));
   const removeLine = (id: string) => write(() => supabase.from("quotation_items").delete().eq("id", id));
 
   async function changeStatus(status: QuoteStatus) {
@@ -198,7 +241,12 @@ export function QuotationEditor({
     lines.map((l) => l.category),
   );
   const groups = groupByAreaCategory(lines, areas, areaCategories);
-  const nextSort = lines.reduce((m, l) => Math.max(m, l.sort_order), 0) + 1;
+  const nextSort =
+    lines.reduce((m, l) => (l.price_source === "countertop" ? m : Math.max(m, l.sort_order)), 0) + 1;
+  // Countertop lines that are a cut-out part (shown in pieces, not metres).
+  const cutoutItemIds = new Set(
+    countertops.flatMap((c) => c.parts.filter((p) => p.kind === "cutout" && p.item_id).map((p) => p.item_id as string)),
+  );
   const validityPassed = isPastValidity(quotation.status, quotation.valid_until, today);
   const editableMeta = draft || quotation.status === "sent";
 
@@ -401,6 +449,7 @@ export function QuotationEditor({
             categoryNames={categoryNames}
             draft={draft}
             busy={busy}
+            cutoutItemIds={cutoutItemIds}
             onUpdate={updateLine}
             onRemove={removeLine}
             onUpdateArea={updateArea}
@@ -426,6 +475,26 @@ export function QuotationEditor({
           </div>
         )}
       </div>
+
+      {/* D1. Countertops */}
+      {lines.some((l) => l.price_source !== "countertop") && (
+        <CountertopsCard
+          groups={groups}
+          areas={areas}
+          lines={lines}
+          countertops={countertops}
+          materials={countertopMaterials}
+          settings={countertopSettings}
+          draft={draft}
+          busy={busy}
+          onSet={setCountertop}
+          onUpdate={updateCountertop}
+          onRemove={removeCountertop}
+          onAddPart={addCountertopPart}
+          onUpdatePart={updateCountertopPart}
+          onRemovePart={removeCountertopPart}
+        />
+      )}
 
       {/* D2. What the client will read */}
       {lines.length > 0 && (

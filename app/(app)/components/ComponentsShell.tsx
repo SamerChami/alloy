@@ -181,6 +181,7 @@ export function ComponentsShell({
   bandingTypes,
   countertopMaterials,
   countertopSettings,
+  countertopSettingsLoaded,
   suppliers,
 }: {
   initialComponents: Component[];
@@ -189,6 +190,8 @@ export function ComponentsShell({
   bandingTypes: BandingType[];
   countertopMaterials: CountertopMaterialRow[];
   countertopSettings: CountertopSettings;
+  /** False when the settings row could not be read: its inputs are then not shown. */
+  countertopSettingsLoaded: boolean;
   suppliers: SupplierOption[];
 }) {
   const { t, lang } = useLang();
@@ -254,6 +257,7 @@ export function ComponentsShell({
         <CountertopMaterialsCard
           materials={countertopMaterials}
           settings={countertopSettings}
+          settingsLoaded={countertopSettingsLoaded}
           suppliers={suppliers}
         />
       )}

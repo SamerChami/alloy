@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Check, Pencil, Settings2, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, LayoutPanelTop, Pencil, Settings2, Trash2, X } from "lucide-react";
 import { useLang } from "@/components/lang-provider";
 import { jod } from "@/lib/utils";
 import { dimsLabel, priceChanged, sectionNames, type QuotationItemRow } from "@/lib/quotations";
@@ -40,6 +40,7 @@ export function LinesTable({
   categoryNames,
   draft,
   busy,
+  cutoutItemIds,
   onUpdate,
   onRemove,
   onUpdateArea,
@@ -53,8 +54,10 @@ export function LinesTable({
   categoryNames: string[];
   draft: boolean;
   busy: boolean;
+  /** Ids of countertop lines that are cut-outs (shown in pieces). */
+  cutoutItemIds: Set<string>;
   /** One update of the named columns on one line; the database does the rest. */
-  onUpdate: (id: string, patch: Record<string, string | number | null>) => Promise<boolean>;
+  onUpdate: (id: string, patch: Record<string, string | number | boolean | null>) => Promise<boolean>;
   onRemove: (id: string) => Promise<boolean>;
   onUpdateArea: (name: string, patch: Record<string, string | number | null>) => Promise<boolean>;
   onRenameArea: (oldName: string, newName: string) => Promise<boolean>;
@@ -360,6 +363,8 @@ export function LinesTable({
                 const editing = draft && edit?.id === l.id;
                 const confirming = confirmId === l.id;
                 const manual = l.price_source === "manual";
+                const isTop = l.price_source === "countertop";
+                const noSize = l.has_countertop && !isTop && (l.width_mm == null || l.depth_mm == null);
                 const desc = lang === "ar" && l.description_ar ? l.description_ar : l.description;
                 const qtyText = typed[l.id]?.qty ?? String(Number(l.qty));
                 const priceText = typed[l.id]?.price ?? String(Number(l.unit_price_jod));
@@ -370,9 +375,19 @@ export function LinesTable({
                     <td className="px-2 py-2 whitespace-nowrap">
                       <div dir="ltr">{l.code ?? ""}</div>
                       {l.price_source === "parts" && <div className="text-xs text-slate">{t("quoteFromParts")}</div>}
+                      {!draft && !isTop && l.has_countertop && (
+                        <div className="text-xs text-slate">{t("takesCountertopTag")}</div>
+                      )}
                     </td>
                     <td className="px-2 py-2 min-w-[11rem]">
                       <div>{desc}</div>
+                      {isTop && <div className="text-xs text-slate">{t("countertopFromBlock")}</div>}
+                      {noSize && (
+                        <div className="text-xs text-rust flex items-start gap-1">
+                          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+                          <span>{t("countertopNoSize")}</span>
+                        </div>
+                      )}
                       {l.price_warning && (
                         <div className="text-xs text-rust flex items-start gap-1">
                           <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
@@ -402,7 +417,12 @@ export function LinesTable({
                       {dimsLabel(l.width_mm, l.height_mm, l.depth_mm)}
                     </td>
                     <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
-                      {draft ? (
+                      {isTop ? (
+                        <>
+                          {Number(l.qty)}
+                          {cutoutItemIds.has(l.id) ? "" : " m"}
+                        </>
+                      ) : draft ? (
                         <input
                           className="input w-20 min-w-[5rem] px-2 tabular-nums"
                           type="number"
@@ -420,7 +440,9 @@ export function LinesTable({
                       )}
                     </td>
                     <td className="px-2 py-2 tabular-nums whitespace-nowrap" dir="ltr">
-                      {draft ? (
+                      {isTop ? (
+                        jod(l.unit_price_jod)
+                      ) : draft ? (
                         <input
                           className="input w-28 min-w-[7rem] px-2 tabular-nums"
                           type="number"
@@ -447,8 +469,8 @@ export function LinesTable({
                     </td>
                     {draft && (
                       <td className={`px-2 py-2 w-28 min-w-[7rem] whitespace-nowrap sticky end-0 bg-paper border-s border-line ${confirming ? RUST_TINT_OPAQUE : ""}`}>
-                        {!editing && (
-                          <div className="flex gap-1">
+                        {!editing && !isTop && (
+                          <div className="flex gap-0.5">
                             {confirming ? (
                               <div className="flex items-center gap-0.5 text-rust text-xs whitespace-nowrap">
                                 <button
@@ -479,8 +501,18 @@ export function LinesTable({
                             ) : (
                               <>
                                 <button
+                                  className="btn-ghost p-1"
+                                  disabled={busy}
+                                  aria-pressed={l.has_countertop}
+                                  onClick={() => onUpdate(l.id, { has_countertop: !l.has_countertop })}
+                                  aria-label={t("takesCountertop")}
+                                  title={t("takesCountertop")}
+                                >
+                                  <LayoutPanelTop size={15} className={l.has_countertop ? "text-brassdk" : "text-slate/50"} />
+                                </button>
+                                <button
                                   ref={reg(`pencil:${l.id}`)}
-                                  className="btn-ghost p-1.5"
+                                  className="btn-ghost p-1"
                                   onClick={() => startEdit(l)}
                                   aria-label={t("quoteEditLine")}
                                   title={t("quoteEditLine")}
@@ -489,7 +521,7 @@ export function LinesTable({
                                 </button>
                                 <button
                                   ref={reg(`trash:${l.id}`)}
-                                  className="btn-ghost p-1.5"
+                                  className="btn-ghost p-1"
                                   disabled={busy}
                                   onClick={() => {
                                     focusNext.current = `cancel:${l.id}`;
